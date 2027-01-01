@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { AWAY_HOURS, REMEMBER_COOKIE, SEEN_COOKIE } from '@/lib/remember';
 
 const isOpen = (path: string) => path === '/' || path.startsWith('/login') || path.startsWith('/auth');
 
@@ -38,6 +39,23 @@ export async function middleware(request: NextRequest) {
     url.pathname = '/login';
     url.search = '';
     return NextResponse.redirect(url);
+  }
+  if (signedIn) {
+    // Without "Remember me", coming back after a long gap signs you out. A browser with no record yet (signed in before this existed) starts its clock now.
+    const remembered = request.cookies.get(REMEMBER_COOKIE)?.value === '1';
+    const seen = Number(request.cookies.get(SEEN_COOKIE)?.value) || 0;
+    const now = Date.now();
+    if (!remembered && seen && now - seen > AWAY_HOURS * 3_600_000) {
+      await supabase.auth.signOut({ scope: 'local' });
+      const url = request.nextUrl.clone();
+      url.pathname = '/login';
+      url.search = '?away=1';
+      const out = NextResponse.redirect(url);
+      response.cookies.getAll().forEach((c) => out.cookies.set(c)); // carries the cleared login cookies
+      out.cookies.delete(SEEN_COOKIE);
+      return out;
+    }
+    response.cookies.set(SEEN_COOKIE, String(now), { httpOnly: true, sameSite: 'lax', secure: request.nextUrl.protocol === 'https:', path: '/', maxAge: 60 * 86_400 });
   }
   if (signedIn && (path === '/' || path.startsWith('/login'))) {
     const url = request.nextUrl.clone();

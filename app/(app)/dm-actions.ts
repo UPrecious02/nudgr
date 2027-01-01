@@ -128,11 +128,11 @@ export async function holdDm(leadId: string): Promise<Result> {
 
 /** "I sent it": keeps the DM that went out and starts the follow-up clock from today. */
 export async function sentDm(leadId: string, input: { text: string; approach?: string | null; edited?: boolean } | null): Promise<Result<{ next: string }>> {
-  const { supabase, member, settings, can } = await getCtx();
+  const { supabase, member, settings, can, tz } = await getCtx();
   if (!can('add')) return fail('You are not allowed to add prospects.');
   const text = clean(input?.text, 1500);
   const approach = approachName(input?.approach) ? input?.approach : null;
-  const next = followUpDate(todayISO(), settings.followup_days, settings.holidays, settings.skip_holidays);
+  const next = followUpDate(todayISO(tz), settings.followup_days, settings.holidays, settings.skip_holidays);
   const base = { next_contact: next, dm_sent_at: new Date().toISOString() };
   const full = { ...base, dm_pending: false, ...(text ? { dm_text: text, dm_approach: approach, dm_edited: input?.edited === true } : {}) };
   let { data, error } = await supabase.from('leads').update(full).eq('id', leadId).select('id');

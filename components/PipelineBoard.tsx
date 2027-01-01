@@ -14,7 +14,7 @@ export type PipelineColumn = {
 
 /**
  * Desktop: seven columns side by side. Phone: the same stages stacked, one open at a time
- * (the first open on load, and the open one stays open when tapped), so nothing scrolls sideways.
+ * (the first open on load; tapping the open one closes it, so all can be shut), so nothing scrolls sideways.
  */
 export function PipelineBoard({ columns }: { columns: PipelineColumn[] }) {
   const [open, setOpen] = useState(0);
@@ -23,7 +23,7 @@ export function PipelineBoard({ columns }: { columns: PipelineColumn[] }) {
       {columns.map((c, i) => (
         <section className="col" key={c.stage} aria-label={c.stage} data-open={i === open}>
           <h2 className="col-title">
-            <button className="col-head" style={{ borderColor: c.color }} aria-expanded={i === open} onClick={() => setOpen(i)}>
+            <button className="col-head" style={{ borderColor: c.color }} aria-expanded={i === open} onClick={() => setOpen(i === open ? -1 : i)}>
               <i aria-hidden="true" style={{ background: c.color }} />
               <span>{c.stage}</span>
               <span className="muted small num">{c.count}</span>

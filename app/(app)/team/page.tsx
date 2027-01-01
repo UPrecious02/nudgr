@@ -1,7 +1,9 @@
 import { redirect } from 'next/navigation';
 import { getCtx, type Member } from '@/lib/session';
 import { PERMS } from '@/lib/constants';
-import { InviteForm, MemberAccess } from '@/components/TeamClient';
+import { InviteForm, PeopleList } from '@/components/TeamClient';
+
+export const maxDuration = 30;
 
 export default async function Team() {
   const { supabase, member: me, company, can } = await getCtx();
@@ -18,34 +20,23 @@ export default async function Team() {
 
       <InviteForm />
 
-      <section className="stack">
-        <h2 style={{ marginBottom: 6 }}>People</h2>
-        {people.map((p) => {
-          const label = p.name || p.email;
-          const allowed = PERMS.filter((x) => p.perms?.[x.id] === true).length;
-          return (
-            <div key={p.id} className="stack" style={{ padding: '18px 0', borderBottom: '1px solid var(--line)' }}>
-              <div className="row wrap between" style={{ gap: '6px 16px' }}>
-                <div className="stack" style={{ gap: 2, minWidth: 0 }}>
-                  <span style={{ fontSize: 16, fontWeight: 500 }}>
-                    {label}
-                    {p.id === me.id ? ' (you)' : ''}
-                  </span>
-                  <span className="muted small" style={{ overflowWrap: 'anywhere' }}>
-                    {p.email}
-                    {p.role !== 'owner' && !p.user_id ? ' · Invited, not joined yet' : ''}
-                  </span>
-                </div>
-                <span className="muted small">{p.role === 'owner' ? 'Owner. Full access' : `${allowed} of ${PERMS.length} allowed`}</span>
-              </div>
-              {p.role !== 'owner' && (
-                <div style={{ marginTop: 10 }}>
-                  <MemberAccess id={p.id} name={label} perms={p.perms ?? {}} />
-                </div>
-              )}
-            </div>
-          );
-        })}
+      <section className="stack g8">
+        <div className="stack g4">
+          <h2>People</h2>
+          {people.some((p) => p.role !== 'owner') && <span className="muted small">Tap a person to change what they can do.</span>}
+        </div>
+        <PeopleList
+          people={people.map((p) => ({
+            id: p.id,
+            label: p.name || p.email,
+            email: p.email,
+            owner: p.role === 'owner',
+            me: p.id === me.id,
+            joined: !!p.user_id,
+            allowed: PERMS.filter((x) => p.perms?.[x.id] === true).length,
+            perms: p.perms ?? {},
+          }))}
+        />
       </section>
     </div>
   );

@@ -366,7 +366,7 @@ export function Landing({ photo }: { photo: string | null }) {
           <h2 className="h2 rv" style={{ maxWidth: '16ch' }}><Words text="Most cold DMs are never opened." /></h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             <div className="sent200" aria-hidden="true" data-dots onMouseMove={overDots} onMouseLeave={leaveDots}>
-              {DOTS.map((kind, k) => <i key={k} className={`dot ${kind}`} style={d(k * 4)} />)}
+              {DOTS.map((kind, k) => <i key={k} className={`dot ${kind}`} style={{ ...d(k * 4), ['--w' as string]: `${(k % 24) * 45 + Math.floor(k / 24) * 70}ms` }} />)}
             </div>
             <div className="legend rv" style={d(500)}>
               <span><i aria-hidden="true" /><span className="long">200 DMs I sent in three weeks</span><span className="short">200 DMs in 3 weeks</span></span>

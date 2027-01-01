@@ -1,12 +1,13 @@
 'use server';
 
+import { REMEMBER_COOKIE, SEEN_COOKIE } from '@/lib/remember';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getCtx } from '@/lib/session';
-import { followUpDate, todayISO, shortDate } from '@/lib/followup';
+import { followUpDate, todayISO, shortDate, safeTz } from '@/lib/followup';
 import { STAGES, detectPlatform, profileKey, PERMS } from '@/lib/constants';
-import { headers } from 'next/headers';
-import { readMail, sendMail } from '@/lib/mail';
+import { headers, cookies } from 'next/headers';
+import { readMail, sendMail, hasSystemMail, sendSystemMail } from '@/lib/mail';
 import { withSignature } from '@/lib/template';
 import { approachName } from '@/lib/dm';
 
@@ -45,7 +46,7 @@ function tidyInsights(raw: NewLead['insights']) {
 }
 
 export async function addLead(input: NewLead): Promise<Result<{ id: string; next: string }> | { ok: false; error: string; duplicate: Duplicate }> {
-  const { supabase, member, settings, can } = await getCtx();
+  const { supabase, member, settings, can, tz } = await getCtx();
   if (!can('add')) return fail('You are not allowed to add prospects.');
   const key = profileKey(input.profile_url);
   if (!key) return fail('Paste the profile link first.');
@@ -54,7 +55,7 @@ export async function addLead(input: NewLead): Promise<Result<{ id: string; next
   if (duplicate) return { ok: false, error: "You've already contacted this lead", duplicate };
 
   const dmText = clean(input.dm?.text, 1500);
-  const next = followUpDate(todayISO(), settings.followup_days, settings.holidays, settings.skip_holidays);
+  const next = followUpDate(todayISO(tz), settings.followup_days, settings.holidays, settings.skip_holidays);
   const row: Record<string, unknown> = {
     company_id: member.company_id,
     platform: detectPlatform(input.profile_url),
@@ -105,8 +106,8 @@ export async function setStage(leadId: string, stage: string): Promise<Result> {
 
 /** "Done" on the Today list: logs the contact and schedules the next one. */
 export async function markDone(leadId: string): Promise<Result<{ next: string }>> {
-  const { supabase, member, settings } = await getCtx();
-  const next = followUpDate(todayISO(), settings.followup_days, settings.holidays, settings.skip_holidays);
+  const { supabase, member, settings, tz } = await getCtx();
+  const next = followUpDate(todayISO(tz), settings.followup_days, settings.holidays, settings.skip_holidays);
   const { error } = await supabase.from('leads').update({ next_contact: next }).eq('id', leadId);
   if (error) return fail(error.message);
   await supabase.from('events').insert({ company_id: member.company_id, lead_id: leadId, member_id: member.id, kind: 'dm', title: 'Followed up', detail: `By ${member.name || member.email}. Next contact ${shortDate(next)}.` });
@@ -137,7 +138,7 @@ export async function saveLead(leadId: string, form: FormData): Promise<Result> 
 }
 
 export async function logNote(leadId: string, form: FormData): Promise<Result<{ next: string | null }>> {
-  const { supabase, member, settings } = await getCtx();
+  const { supabase, member, settings, tz } = await getCtx();
   const text = clean(form.get('text'), 1000);
   const kind = form.get('kind') === 'reply' ? 'reply' : form.get('kind') === 'dm' ? 'dm' : 'note';
   if (!text) return fail('Write something first.');
@@ -147,7 +148,7 @@ export async function logNote(leadId: string, form: FormData): Promise<Result<{ 
   // Logging a DM counts as contacting them: the next contact date moves on, as "I contacted them today" does.
   let next: string | null = null;
   if (kind === 'dm') {
-    const date = followUpDate(todayISO(), settings.followup_days, settings.holidays, settings.skip_holidays);
+    const date = followUpDate(todayISO(tz), settings.followup_days, settings.holidays, settings.skip_holidays);
     const { data: moved } = await supabase.from('leads').update({ next_contact: date }).eq('id', leadId).not('stage', 'in', '("Client","Closed")').select('id');
     if (moved?.length) {
       next = shortDate(date);
@@ -168,21 +169,28 @@ export async function inviteMember(form: FormData): Promise<Result<{ emailed: bo
   if (error) return fail(error.code === '23505' ? 'That person is already on the team.' : error.message);
   revalidatePath('/team');
 
-  // The invite goes out from the connected mailbox. Without one, the owner passes the address on themselves.
+  // The invite goes out from Nudgr's own mailbox when it is set up, otherwise from the owner's connected mailbox.
+  // Without either, the owner passes the address on themselves.
   const mail = readMail(settings.mail);
   let emailed = false;
-  if (mail) {
+  if (hasSystemMail() || mail) {
     const h = await headers();
     const host = h.get('x-forwarded-host') ?? h.get('host') ?? '';
     const site = host ? `${host.startsWith('localhost') ? 'http' : 'https'}://${host}` : '';
     const me = member.name || member.email;
-    const text = `Hi${name ? ` ${name}` : ''},\n\n${me} invited you to ${company.name} on Nudgr, where we keep track of our leads and follow-ups.\n\nCreate your account here, using this email address (${email}):\n${site}/login?new=1\n\nYou will land in ${company.name} straight away.`;
+    const subject = `${me} invited you to ${company.name} on Nudgr`;
+    const text = `Hi${name ? ` ${name}` : ''},\n\n${me} invited you to ${company.name} on Nudgr, where we keep track of our leads and follow-ups.\n\nCreate your account here, using this email address (${email}):\n${site}/login?new=1\n\nOnce you are in, you will see the team's leads straight away.`;
+    const send = hasSystemMail()
+      ? sendSystemMail({ to: email, subject, text: `${text}\n\nNudgr`, replyTo: member.email })
+      : sendMail(supabase, mail!, { to: email, subject, text: withSignature(text, mail!.signature) });
+    // A slow mail server must not leave the button spinning: the person is already added, so give up on the email after 12 seconds.
+    const slow = new Promise<'slow'>((done) => setTimeout(() => done('slow'), 12_000));
     try {
-      await sendMail(supabase, mail, { to: email, subject: `${me} invited you to ${company.name} on Nudgr`, text: withSignature(text, mail.signature) });
-      emailed = true;
+      emailed = (await Promise.race([send.then(() => 'sent' as const), slow])) === 'sent';
     } catch {
       emailed = false;
     }
+    send.catch(() => {});
   }
   return { ok: true, emailed };
 }
@@ -208,20 +216,41 @@ export async function removeMember(memberId: string): Promise<Result> {
   return { ok: true };
 }
 
-export async function saveSettings(patch: { followup_days?: number; skip_holidays?: boolean; require_approval?: boolean; web_search?: boolean }): Promise<Result> {
+export async function saveSettings(patch: { followup_days?: number; skip_holidays?: boolean; require_approval?: boolean; web_search?: boolean; timezone?: string; moving?: { ramadan?: string; fitr?: string; adha?: string } }): Promise<Result> {
   const { supabase, member, can } = await getCtx();
   if (!can('team')) return fail('Only people with settings access can change this.');
   const out: Record<string, unknown> = {};
   if (typeof patch.followup_days === 'number') out.followup_days = Math.min(30, Math.max(1, Math.round(patch.followup_days)));
   for (const k of ['skip_holidays', 'require_approval', 'web_search'] as const) if (typeof patch[k] === 'boolean') out[k] = patch[k];
+  if (typeof patch.timezone === 'string') {
+    if (safeTz(patch.timezone) !== patch.timezone) return fail('That time zone is not recognised.');
+    out.timezone = patch.timezone;
+  }
+  if (patch.moving) {
+    const moving: Record<string, string> = {};
+    for (const k of ['ramadan', 'fitr', 'adha'] as const) {
+      const v = patch.moving[k];
+      if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) moving[k] = v;
+    }
+    out.moving = moving;
+  }
   const { error } = await supabase.from('settings').update(out).eq('company_id', member.company_id);
-  if (error) return fail(error.message);
-  revalidatePath('/settings');
+  if (error) return fail(/timezone|moving/.test(error.message) ? 'Run supabase/step5.sql in Supabase first, then try again.' : error.message);
+  revalidatePath('/', 'layout');
   return { ok: true };
+}
+
+/** Records that a teammate has seen their welcome, so the next visit greets them by time of day. */
+export async function markWelcomed(): Promise<void> {
+  const { supabase } = await getCtx();
+  await supabase.rpc('mark_welcomed');
 }
 
 export async function signOut() {
   const { supabase } = await getCtx();
   await supabase.auth.signOut();
+  const jar = await cookies();
+  jar.delete(REMEMBER_COOKIE);
+  jar.delete(SEEN_COOKIE);
   redirect('/login');
 }

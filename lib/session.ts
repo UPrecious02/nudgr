@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
 import type { Perm } from '@/lib/constants';
+import { safeTz } from '@/lib/followup';
 
 export type Member = {
   id: string;
@@ -14,6 +15,8 @@ export type Member = {
   perms: Record<string, boolean>;
   joined_at: string | null;
   created_at: string;
+  /** Missing until supabase/step5.sql has been run. */
+  welcomed_at?: string | null;
 };
 
 export type Settings = {
@@ -25,6 +28,9 @@ export type Settings = {
   holidays: string[];
   mail: unknown;
   dm: unknown;
+  /** Both missing until supabase/step5.sql has been run. */
+  timezone?: string | null;
+  moving?: unknown;
 };
 
 /** The signed-in person, their company and what they are allowed to do. One lookup per request. */
@@ -60,6 +66,8 @@ export const getCtx = cache(async () => {
   return {
     supabase,
     userId,
+    /** The company's time zone: it decides what counts as "today" for everyone in the company. */
+    tz: safeTz((settings as Settings | null)?.timezone),
     member: m,
     settings: (settings ?? { company_id: m.company_id, followup_days: 3, skip_holidays: true, require_approval: true, web_search: false, holidays: [], mail: null, dm: null }) as Settings,
     company: (company ?? { id: m.company_id, name: 'My company' }) as { id: string; name: string },

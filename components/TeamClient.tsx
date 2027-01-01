@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { PERMS } from '@/lib/constants';
 import { inviteMember, removeMember, saveSettings, setPerm } from '@/app/(app)/actions';
 
@@ -41,11 +41,15 @@ export function InviteForm() {
       action={(fd) =>
         start(async () => {
           const email = String(fd.get('email') ?? '');
-          const res = await inviteMember(fd);
-          if (res.ok) {
-            ref.current?.reset();
-            setMsg({ ok: true, text: res.emailed ? `Invite emailed to ${email}. They land in your company with the access set below.` : `Added, but no email went out. Ask them to create an account here with ${email}. Connect your mailbox in Settings to email invites.` });
-          } else setMsg({ ok: false, text: res.error });
+          try {
+            const res = await inviteMember(fd);
+            if (res.ok) {
+              ref.current?.reset();
+              setMsg({ ok: true, text: res.emailed ? `Invite emailed to ${email}. Tap their name below to set what they can do.` : `${email} is added, but the email did not go out. Ask them to create an account here with that address.` });
+            } else setMsg({ ok: false, text: res.error });
+          } catch {
+            setMsg({ ok: false, text: 'That took too long. Refresh the page to see if they were added before trying again.' });
+          }
         })
       }
     >
@@ -59,6 +63,53 @@ export function InviteForm() {
         {msg?.text ?? 'New people start with "Add leads and log DMs" only.'}
       </span>
     </form>
+  );
+}
+
+export type TeamPerson = { id: string; label: string; email: string; owner: boolean; me: boolean; joined: boolean; allowed: number; perms: Record<string, boolean> };
+
+/** The team as a list that opens one person at a time. The first teammate is open on load, and a new invite opens itself. */
+export function PeopleList({ people }: { people: TeamPerson[] }) {
+  const members = people.filter((p) => !p.owner);
+  const [open, setOpen] = useState<string | null>(members[0]?.id ?? null);
+  const known = useRef(members.map((p) => p.id));
+  useEffect(() => {
+    const ids = members.map((p) => p.id);
+    const fresh = ids.find((id) => !known.current.includes(id));
+    known.current = ids;
+    if (fresh) setOpen(fresh);
+    else if (open && !ids.includes(open)) setOpen(ids[0] ?? null);
+  }, [members, open]);
+
+  return (
+    <div className="people">
+      {people.map((p) => {
+        const isOpen = p.id === open;
+        const head = (
+          <>
+            <span className="stack grow" style={{ gap: 2, minWidth: 0 }}>
+              <span className="who">{p.label}{p.me ? ' (you)' : ''}</span>
+              <span className="muted small" style={{ overflowWrap: 'anywhere' }}>{p.email}{!p.owner && !p.joined ? ' · Invited, not joined yet' : ''}</span>
+            </span>
+            <span className="muted small" style={{ flex: 'none' }}>{p.owner ? 'Owner. Full access' : `${p.allowed} of ${PERMS.length} allowed`}</span>
+          </>
+        );
+        if (p.owner) return <div key={p.id} className="person"><div className="person-head">{head}</div></div>;
+        return (
+          <div key={p.id} className="person" data-open={isOpen}>
+            <button className="person-head" aria-expanded={isOpen} onClick={() => setOpen(p.id)}>
+              {head}
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+            </button>
+            <div className="person-body">
+              <div>
+                <MemberAccess id={p.id} name={p.label} perms={p.perms} />
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -92,9 +143,34 @@ export function MemberAccess({ id, name, perms }: { id: string; name: string; pe
   );
 }
 
-export function FollowUpSettings({ days, skipHolidays, requireApproval, webSearch }: { days: number; skipHolidays: boolean; requireApproval: boolean; webSearch: boolean }) {
+const ZONES = ['Africa/Lagos', 'Africa/Accra', 'Africa/Johannesburg', 'Africa/Nairobi', 'Europe/London', 'Europe/Berlin', 'Asia/Dubai', 'America/New_York', 'America/Chicago', 'America/Toronto', 'America/Los_Angeles'];
+const MOVING = [
+  { key: 'ramadan' as const, label: 'Ramadan starts' },
+  { key: 'fitr' as const, label: 'Sallah (Eid al-Fitr)' },
+  { key: 'adha' as const, label: 'Sallah (Eid al-Adha)' },
+];
+
+export function FollowUpSettings({ days, skipHolidays, requireApproval, webSearch, timezone, moving }: { days: number; skipHolidays: boolean; requireApproval: boolean; webSearch: boolean; timezone: string; moving: { ramadan?: string; fitr?: string; adha?: string } }) {
   const [value, setValue] = useState(days);
   const [, start] = useTransition();
+  const [zone, setZone] = useState(timezone);
+  const [zones, setZones] = useState(ZONES.includes(timezone) ? ZONES : [timezone, ...ZONES]);
+  const [dates, setDates] = useState(moving);
+  const [note, setNote] = useState('');
+  // The browser knows every time zone; the short list above is what shows until it has answered.
+  useEffect(() => {
+    try {
+      const all = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('timeZone');
+      if (all?.length) setZones(all.includes(timezone) ? all : [timezone, ...all]);
+    } catch {
+      /* keep the short list */
+    }
+  }, [timezone]);
+  const save = (patch: Parameters<typeof saveSettings>[0]) =>
+    start(async () => {
+      const r = await saveSettings(patch);
+      setNote(r.ok ? 'Saved.' : r.error);
+    });
   const change = (next: number) => {
     const v = Math.min(30, Math.max(1, next));
     setValue(v);
@@ -127,6 +203,40 @@ export function FollowUpSettings({ days, skipHolidays, requireApproval, webSearc
           <Switch on={r.on} label={r.label} disabled={r.key === 'web_search'} onChange={(v) => saveSettings({ [r.key]: v })} />
         </div>
       ))}
+      <div className="stack g12" style={{ padding: '20px 0', borderTop: '1px solid var(--line-soft)' }}>
+        <label className="stack" style={{ gap: 6 }}>
+          <span>Company time zone</span>
+          <span className="muted small">Decides what counts as today for everyone on your team. Greetings use each person&apos;s own clock.</span>
+          <select className="field" value={zone} onChange={(e) => { setZone(e.target.value); save({ timezone: e.target.value }); }}>
+            {zones.map((z) => (
+              <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="stack g12" style={{ padding: '20px 0 4px', borderTop: '1px solid var(--line-soft)' }}>
+        <div className="stack" style={{ gap: 2 }}>
+          <span>Holidays that move</span>
+          <span className="muted small">These follow the moon sighting, so set them each year. Nudgr greets your team on the day. New Year, Valentine&apos;s, Easter, Workers&apos; Day, Children&apos;s Day, Democracy Day, Independence Day and Christmas are already in.</span>
+        </div>
+        {MOVING.map((m) => (
+          <label key={m.key} className="row between wrap g12">
+            <span className="label" style={{ flex: '1 1 160px' }}>{m.label}</span>
+            <input
+              type="date"
+              className="field"
+              style={{ flex: '1 1 180px', width: 'auto' }}
+              value={dates[m.key] ?? ''}
+              onChange={(e) => {
+                const next = { ...dates, [m.key]: e.target.value || undefined };
+                setDates(next);
+                save({ moving: next });
+              }}
+            />
+          </label>
+        ))}
+        <span className="muted small" role="status" style={{ minHeight: 20 }}>{note}</span>
+      </div>
     </div>
   );
 }

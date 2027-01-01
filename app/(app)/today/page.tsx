@@ -8,8 +8,8 @@ type Lead = { id: string; name: string; handle: string | null; platform: string;
 
 export default async function Today({ searchParams }: { searchParams: Promise<{ stage?: string }> }) {
   const { stage: raw } = await searchParams;
-  const { supabase, can } = await getCtx();
-  const today = todayISO();
+  const { supabase, can, tz } = await getCtx();
+  const today = todayISO(tz);
   const view = raw === 'All' || (STAGES as readonly string[]).includes(raw ?? '') ? (raw as string) : 'Today';
 
   const { data: light } = await supabase.from('leads').select('stage, next_contact').limit(10000);

@@ -14,8 +14,8 @@ export const maxDuration = 30;
 
 export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase, member, settings, can } = await getCtx();
-  const today = todayISO();
+  const { supabase, member, settings, can, tz } = await getCtx();
+  const today = todayISO(tz);
 
   const { data: lead } = await supabase.from('leads').select('*').eq('id', id).maybeSingle();
   if (!lead) notFound();
@@ -42,7 +42,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const writers = await writerNames(supabase, (queued ?? []).map((o) => o.created_by));
   const waiting: OutboxItem[] = (queued ?? []).map((o) => {
     const w = writers.get(o.created_by);
-    return { id: o.id, status: o.status, subject: o.subject, body: o.body, to: o.to_email ?? lead.email ?? '', error: o.error, leadId: id, leadName: lead.name, writer: w ?? 'a team member', mine: o.created_by === member.id, when: timeLabel(o.created_at, today) };
+    return { id: o.id, status: o.status, subject: o.subject, body: o.body, to: o.to_email ?? lead.email ?? '', error: o.error, leadId: id, leadName: lead.name, writer: w ?? 'a team member', mine: o.created_by === member.id, when: timeLabel(o.created_at, today, tz) };
   });
   const direct = can('team') || !settings.require_approval;
 
@@ -53,12 +53,14 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
 
   return (
     <>
-      <header className="stack g16">
-        <Link href="/today" className="muted small" style={{ textDecoration: 'none', alignSelf: 'flex-start' }}>
-          Back to Today
+      <header className="stack g16 lead-head">
+        {/* wide screens: a text link above the name. Phones: an arrow on the same row as the name. */}
+        <Link href="/today" className="muted small back" aria-label="Back to Today" style={{ textDecoration: 'none', alignSelf: 'flex-start' }}>
+          <svg className="only-phone" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
+          <span className="only-desk">Back to Today</span>
         </Link>
-        <div className="stack g4">
-          <h1 style={{ fontSize: 32 }}>{lead.name}</h1>
+        <div className="stack g4 lead-name">
+          <h1 className="big">{lead.name}</h1>
           <p className="muted">
             {meta} ·{' '}
             <a href={lead.profile_url} target="_blank" rel="noreferrer" className="muted">
@@ -88,7 +90,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             <div style={{ height: 12 }} />
             {(events ?? []).map((e) => (
               <div className="line-row" key={e.id}>
-                <span className="muted small">{timeLabel(e.created_at, today)}</span>
+                <span className="muted small">{timeLabel(e.created_at, today, tz)}</span>
                 <div className="stack" style={{ gap: 2 }}>
                   <span style={{ fontWeight: 500 }}>{e.title}</span>
                   {e.detail && <span className="muted small" style={{ whiteSpace: 'pre-wrap' }}>{e.detail}</span>}

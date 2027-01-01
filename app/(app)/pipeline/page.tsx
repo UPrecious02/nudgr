@@ -6,8 +6,8 @@ import { PipelineBoard } from '@/components/PipelineBoard';
 const PER_COLUMN = 12;
 
 export default async function Pipeline() {
-  const { supabase } = await getCtx();
-  const today = todayISO();
+  const { supabase, tz } = await getCtx();
+  const today = todayISO(tz);
 
   const columns = await Promise.all(
     STAGES.map(async (stage) => {
@@ -27,7 +27,7 @@ export default async function Pipeline() {
       <header className="stack g4">
         <h1>Pipeline</h1>
         <p className="muted">
-          {total} {total === 1 ? 'lead' : 'leads'} across 7 stages.<span className="only-phone"> Tap a stage to open it.</span>
+          {total} {total === 1 ? 'lead' : 'leads'} across 7 stages.<span className="only-phone"> Tap a stage to open or close it.</span>
         </p>
       </header>
 

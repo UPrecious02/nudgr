@@ -121,3 +121,36 @@ export async function sendMail(supabase: SupabaseClient, mail: MailSettings, msg
     throw explain(err);
   }
 }
+
+/**
+ * Nudgr's own mailbox (hello@nudgr…), for emails the product sends, such as team invites.
+ * Its details live only in the host's environment variables, never in the database, code or chat.
+ */
+export function hasSystemMail(): boolean {
+  return Boolean(process.env.NUDGR_MAIL_HOST && process.env.NUDGR_MAIL_USER && process.env.NUDGR_MAIL_PASSWORD);
+}
+
+export async function sendSystemMail(msg: { to: string; subject: string; text: string; replyTo?: string }): Promise<void> {
+  if (!hasSystemMail()) throw new MailError('The Nudgr mailbox is not set up.');
+  const to = oneLine(msg.to);
+  if (!isEmail(to)) throw new MailError('That email address does not look right.');
+  const port = Number(process.env.NUDGR_MAIL_PORT) || 465;
+  const user = String(process.env.NUDGR_MAIL_USER);
+  try {
+    const t = nodemailer.createTransport({
+      host: process.env.NUDGR_MAIL_HOST,
+      port,
+      secure: port === 465,
+      requireTLS: port !== 465,
+      auth: { user, pass: String(process.env.NUDGR_MAIL_PASSWORD) },
+      connectionTimeout: 8_000,
+      greetingTimeout: 8_000,
+      socketTimeout: 12_000,
+    });
+    const replyTo = msg.replyTo && isEmail(oneLine(msg.replyTo)) ? oneLine(msg.replyTo) : undefined;
+    await t.sendMail({ from: { name: oneLine(process.env.NUDGR_MAIL_NAME || 'Nudgr'), address: user }, to, replyTo, subject: oneLine(msg.subject).slice(0, 200), text: msg.text });
+    t.close();
+  } catch (err) {
+    throw explain(err);
+  }
+}

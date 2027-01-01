@@ -1,5 +1,7 @@
 'use client';
 
+import { setRemember } from './actions';
+import { AWAY_HOURS, REMEMBER_DAYS } from '@/lib/remember';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -10,6 +12,7 @@ type Msg = { text: string; ok?: boolean } | null;
 export default function Login() {
   const router = useRouter();
   const [mode, setMode] = useState<'in' | 'up'>('in');
+  const [remember, setRemember2] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
   const [email, setEmail] = useState('');
@@ -21,6 +24,7 @@ export default function Login() {
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
     if (query.get('new')) setMode('up');
+    if (query.get('away')) setMsg({ text: 'You were signed out after being away for a while. Sign in again.' });
     if (query.get('confirmed')) {
       setMsg({ text: 'Email confirmed. Sign in to continue.', ok: true });
       window.history.replaceState(null, '', '/login');
@@ -65,7 +69,10 @@ export default function Login() {
               ? 'Confirm your email first. Open the link we sent you, then sign in.'
               : error.message;
         setMsg({ text });
-      } else return router.replace('/overview');
+      } else {
+        await setRemember(remember).catch(() => {});
+        return router.replace('/overview');
+      }
     }
     setBusy(false);
   }
@@ -167,6 +174,15 @@ export default function Login() {
             <span className="label">Password</span>
             <input className="field" type="password" name="password" autoComplete={up ? 'new-password' : 'current-password'} minLength={8} required />
           </label>
+          {!up && (
+            <label className="tick">
+              <input type="checkbox" checked={remember} onChange={(e) => setRemember2(e.target.checked)} />
+              <span>
+                Remember me for {REMEMBER_DAYS} days
+                <span className="muted small">Leave it off on a shared device. You are then signed out after {AWAY_HOURS} hours away.</span>
+              </span>
+            </label>
+          )}
           {msg && (
             <p role="alert" className={msg.ok ? 'ok small' : 'warn small'}>
               {msg.text}

@@ -1,14 +1,15 @@
 import Link from 'next/link';
 import { getCtx, writerNames } from '@/lib/session';
-import { todayISO, dueLabel, shortDate, timeLabel } from '@/lib/followup';
+import { todayISO, dueLabel, longDate, hourIn, timeLabel } from '@/lib/followup';
+import { Greeting } from '@/components/AppChrome';
 import { STAGES, STAGE_COLOR, nextStep, type Stage } from '@/lib/constants';
 import { OutboxList, type OutboxItem } from '@/components/Outbox';
 
 export const maxDuration = 30;
 
 export default async function Overview() {
-  const { supabase, member, can } = await getCtx();
-  const today = todayISO();
+  const { supabase, member, company, can, tz } = await getCtx();
+  const today = todayISO(tz);
 
   const [{ data: light }, { data: queue }, { data: recent }, { data: queued }] = await Promise.all([
     supabase.from('leads').select('stage, next_contact').limit(10000),
@@ -34,7 +35,7 @@ export default async function Overview() {
   const waiting: OutboxItem[] = (queued ?? []).map((o) => {
     const w = writers.get(o.created_by);
     const l = one(o.leads) as { name: string } | null;
-    return { id: o.id, status: o.status, subject: o.subject, body: o.body, to: o.to_email ?? '', error: o.error, leadId: o.lead_id, leadName: l?.name ?? 'Lead', writer: w ?? 'a team member', mine: o.created_by === member.id, when: timeLabel(o.created_at, today) };
+    return { id: o.id, status: o.status, subject: o.subject, body: o.body, to: o.to_email ?? '', error: o.error, leadId: o.lead_id, leadName: l?.name ?? 'Lead', writer: w ?? 'a team member', mine: o.created_by === member.id, when: timeLabel(o.created_at, today, tz) };
   });
 
   const by: Record<string, number> = {};
@@ -49,6 +50,10 @@ export default async function Overview() {
   const demos = by['Demo sent'] + by['Liked demo'];
   const max = Math.max(1, ...STAGES.map((s) => by[s]));
 
+  // A teammate is welcomed by name the first time they open Nudgr. The owner set the company up, so they are greeted.
+  const firstName = (member.name || member.email.split('@')[0]).trim().split(/\s+/)[0];
+  const first = member.role !== 'owner' && member.welcomed_at === null;
+
   const stats: [string, number, boolean?][] = [
     ['Total leads', total],
     ['Active conversations', active],
@@ -61,10 +66,14 @@ export default async function Overview() {
     <>
       <header className="row wrap between g16" style={{ alignItems: 'flex-end' }}>
         <div className="stack g4">
-          <h1>Overview</h1>
-          <p className="muted">
-            {shortDate(today)}. {due === 0 ? "You're all caught up." : `${due} ${due === 1 ? 'person is' : 'people are'} waiting on you.`}
-          </p>
+          <Greeting name={firstName} first={first} hour={hourIn(tz)} />
+          {first ? (
+            <p>You have joined {company.name}. {can('add') ? 'Add your first prospect to get started.' : 'Your leads and follow-ups show up here.'}</p>
+          ) : (
+            <p>
+              It&apos;s {longDate(today)}. {due === 0 ? "You're all caught up." : `Here's where things stand: ${due} ${due === 1 ? 'person is' : 'people are'} waiting on you.`}
+            </p>
+          )}
         </div>
         {due > 0 && (
           <Link href="/today" className="btn primary">
@@ -119,7 +128,7 @@ export default async function Overview() {
         </section>
 
         <div className="stack g32" style={{ flex: '2 1 300px', minWidth: 0 }}>
-          <section className="stack g12">
+          <section className="stack g12 pipe">
             <div className="row between" style={{ alignItems: 'baseline' }}>
               <h2>Pipeline</h2>
               <Link href="/pipeline" className="muted small">
@@ -127,7 +136,7 @@ export default async function Overview() {
               </Link>
             </div>
             {STAGES.map((s, i) => (
-              <div key={s} className="small" style={{ display: 'grid', gridTemplateColumns: '118px minmax(0,1fr) 40px', alignItems: 'center', gap: 12 }}>
+              <div key={s} className="small pipe-row" style={{ display: 'grid', gridTemplateColumns: '118px minmax(0,1fr) 40px', alignItems: 'center', gap: 12 }}>
                 <span className="muted">{s}</span>
                 <span className="bar" aria-hidden="true">
                   <i style={{ width: by[s] ? `${Math.max(3, Math.round((by[s] / max) * 100))}%` : 0, background: STAGE_COLOR[s], animationDelay: `${i * 50}ms` }} />
@@ -144,7 +153,7 @@ export default async function Overview() {
               const lead = (Array.isArray(e.leads) ? e.leads[0] : e.leads) as { name: string } | null;
               return (
                 <div key={e.id} className="small" style={{ display: 'grid', gridTemplateColumns: '62px minmax(0,1fr)', gap: 12, padding: '11px 0', borderTop: '1px solid var(--line-soft)' }}>
-                  <span className="muted">{timeLabel(e.created_at, today)}</span>
+                  <span className="muted">{timeLabel(e.created_at, today, tz)}</span>
                   <Link href={`/leads/${e.lead_id}`} style={{ textDecoration: 'none' }}>
                     {e.title}
                     {lead?.name ? `: ${lead.name}` : ''}

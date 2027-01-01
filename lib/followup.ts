@@ -1,8 +1,30 @@
-const TZ = process.env.APP_TZ || 'Africa/Lagos';
+export const DEFAULT_TZ = process.env.APP_TZ || 'Africa/Lagos';
 
-/** Today's date (YYYY-MM-DD) in the app's time zone. */
-export function todayISO(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+/** A time zone name the server understands, or the default when it is missing or not a real zone. */
+export function safeTz(tz?: string | null): string {
+  if (!tz) return DEFAULT_TZ;
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: tz });
+    return tz;
+  } catch {
+    return DEFAULT_TZ;
+  }
+}
+
+/** Today's date (YYYY-MM-DD) in the company's time zone. */
+export function todayISO(tz: string = DEFAULT_TZ): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+
+/** The hour of the day (0 to 23) in a time zone. Used for the greeting until the person's own clock takes over. */
+export function hourIn(tz: string = DEFAULT_TZ): number {
+  return Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(new Date())) % 24;
+}
+
+/** "Friday 1 January" */
+export function longDate(iso: string): string {
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  return new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(d);
 }
 
 export function addDays(iso: string, n: number): string {
@@ -46,9 +68,9 @@ export function dueLabel(next: string | null | undefined, today: string): { text
   return { text: shortDate(next), late: false };
 }
 
-export function timeLabel(ts: string, today: string): string {
+export function timeLabel(ts: string, today: string, tz: string = DEFAULT_TZ): string {
   const d = new Date(ts);
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
-  if (day === today) return new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(d);
-  return new Intl.DateTimeFormat('en-GB', { timeZone: TZ, day: 'numeric', month: 'short' }).format(d);
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  if (day === today) return new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit' }).format(d);
+  return new Intl.DateTimeFormat('en-GB', { timeZone: tz, day: 'numeric', month: 'short' }).format(d);
 }

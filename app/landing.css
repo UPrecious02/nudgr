@@ -249,11 +249,14 @@
   .lp .cu, .lp.js-motion [data-reveal]:not([data-in]) .cu { clip-path: none; }
   .lp .dot, .lp .wd { transition: none; }
   .lp.js-motion [data-reveal]:not([data-in]) .dot { transform: none; opacity: 1; }
+  /* the slow wave across the dots, looping while the section is on screen. Transform only, so it stays off the main thread. */
+  .lp.js-motion [data-reveal][data-in] .dot { animation: lp-dotwave 5.2s cubic-bezier(0.32, 0.72, 0, 1) infinite; animation-delay: var(--w, 0ms); }
   .lp .ios { transition: opacity 520ms var(--ios), transform 520ms var(--ios); }
   .lp .pn, .lp .pn[data-on='true'], .lp .off { filter: none; }
   .lp .wl { transition: transform 700ms var(--ios), opacity 700ms var(--ios); }
   .lp.js-motion [data-reveal]:not([data-in]) .wl { transform: translateY(28px); }
 }
+@keyframes lp-dotwave { 0%, 22%, 100% { transform: none; } 9% { transform: translateY(-5px) scale(1.3); } }
 @keyframes lp-wander { 0% { transform: translate3d(-90px, 0, 0); } 50% { transform: translate3d(90px, 520px, 0); } 100% { transform: translate3d(-40px, 1040px, 0); } }
 
 /* phone */
@@ -282,7 +285,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lp .bg i, .lp .bg::before, .lp .bg::after, .lp .mini .scanline, .lp .cursor-glow, .lp .wdot { animation: none; }
+  .lp .bg i, .lp .bg::before, .lp .bg::after, .lp .mini .scanline, .lp .cursor-glow, .lp .wdot, .lp .dot { animation: none !important; }
   .lp .page-glow { display: none; }
   .lp .ios, .lp .rv, .lp .cu, .lp .dot, .lp .wl, .lp .sent200, .lp .mag, .lp .cursor-glow, .lp .a, .lp .pn, .lp .pn[data-on='true'], .lp .fc, .lp .wd, .lp .sq, .lp .track button { transition: none; }
 }

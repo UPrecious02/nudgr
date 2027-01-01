@@ -5,6 +5,7 @@ import { hasMailKey, readMail } from '@/lib/mail';
 import { FollowUpSettings } from '@/components/TeamClient';
 import { DmWriterForm, MailboxForm, TemplatesEditor, TikTokImport, type TemplateView } from '@/components/SettingsClient';
 import { APPROACHES, readDm } from '@/lib/dm';
+import { readMoving } from '@/lib/holidays';
 
 export const maxDuration = 30;
 
@@ -17,7 +18,7 @@ const TABS = [
 ] as const;
 
 export default async function Settings({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const { supabase, settings, member, can } = await getCtx();
+  const { supabase, settings, member, can, tz } = await getCtx();
   if (!can('team')) redirect('/today');
   const { tab: wanted } = await searchParams;
   const tab = TABS.some(([id]) => id === wanted) ? wanted : 'mailbox';
@@ -41,7 +42,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       </nav>
 
       {tab === 'mailbox' && <MailboxForm mail={mail} keyReady={hasMailKey()} defaultName={member.name ?? ''} />}
-      {tab === 'followups' && <FollowUpSettings days={settings.followup_days} skipHolidays={settings.skip_holidays} requireApproval={settings.require_approval} webSearch={settings.web_search} />}
+      {tab === 'followups' && <FollowUpSettings days={settings.followup_days} skipHolidays={settings.skip_holidays} requireApproval={settings.require_approval} webSearch={settings.web_search} timezone={tz} moving={readMoving(settings.moving)} />}
       {tab === 'templates' && <TemplatesEditor templates={templates} />}
       {tab === 'dm' && <DmWriterForm dm={readDm(settings.dm, member.name ?? '')} approaches={APPROACHES.map((a) => ({ name: a.name, when: a.when }))} />}
       {tab === 'import' && <TikTokImport />}

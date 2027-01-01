@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 
@@ -26,6 +27,20 @@ export function Nav({ company, person, role, due, total, canTeam, canAdd, signOu
     return path.startsWith(`/${key}`);
   };
   const cur = (key: string) => (on(key) ? ('page' as const) : undefined);
+  const [more, setMore] = useState(false);
+  // The panel closes when a link takes you somewhere, and on Escape. The page behind it does not scroll while it is open.
+  useEffect(() => setMore(false), [path, all]);
+  useEffect(() => {
+    if (!more) return;
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setMore(false);
+    document.addEventListener('keydown', key);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', key);
+      document.body.style.overflow = '';
+    };
+  }, [more]);
+  const moreOn = more || on('more') || on('leads');
 
   return (
     <>
@@ -81,11 +96,37 @@ export function Nav({ company, person, role, due, total, canTeam, canAdd, signOu
           <Icon d={<path d="M5 5v14M12 5v9M19 5v11" />} />
           Pipeline
         </Link>
-        <Link href={canTeam ? '/team' : '/today?stage=All'} aria-current={canTeam ? cur('more') : cur('leads')}>
-          <Icon w={2.6} d={<path d="M5 12h.01M12 12h.01M19 12h.01" />} />
-          {canTeam ? 'More' : 'Leads'}
-        </Link>
+        <button aria-expanded={more} aria-controls="more-panel" data-on={moreOn} onClick={() => setMore(!more)}>
+          <Icon d={<path d="M4 7h16M4 12h16M4 17h16" />} />
+          Menu
+        </button>
       </nav>
+
+      <div className="more" data-open={more} inert={!more}>
+        <button className="more-back" aria-label="Close" tabIndex={-1} onClick={() => setMore(false)} />
+        <aside id="more-panel" className="more-panel" role="dialog" aria-modal="true" aria-label="Menu">
+          <div className="row between g12" style={{ minHeight: 44 }}>
+            <Link href="/overview" className="wordmark" aria-label="Nudgr, go to Overview" onClick={() => setMore(false)}>
+              nudgr<i aria-hidden="true" />
+            </Link>
+            <button className="btn quiet" aria-label="Close" style={{ width: 44, padding: 0, flex: 'none' }} onClick={() => setMore(false)}>
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          </div>
+          <div className="stack more-who">
+            <span className="head" style={{ fontSize: 18, fontWeight: 600 }}>{person}</span>
+            <span className="muted small" style={{ overflowWrap: 'anywhere' }}>{role} · {company}</span>
+          </div>
+          <div className="stack more-links">
+            <Link href="/today?stage=All" aria-current={cur('leads')} onClick={() => setMore(false)}>All leads<span className="muted small num">{total}</span></Link>
+            {canTeam && <Link href="/team" aria-current={cur('team')} onClick={() => setMore(false)}>Team</Link>}
+            {canTeam && <Link href="/settings" aria-current={cur('settings')} onClick={() => setMore(false)}>Settings</Link>}
+          </div>
+          <form action={signOut} style={{ marginTop: 'auto' }}>
+            <button className="btn full">Sign out</button>
+          </form>
+        </aside>
+      </div>
     </>
   );
 }
