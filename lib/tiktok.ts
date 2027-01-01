@@ -1,7 +1,11 @@
 // Reads the "Download your data" file from TikTok (JSON format) and pulls out the DM conversations.
 // Runs in the browser, so the file itself never leaves the person's computer.
 
-export type Chat = { handle: string; dmAt: string; replied: boolean; first: string; reply: string };
+/** `long` marks a real back-and-forth (both sides wrote many times): almost always a friend, not a cold DM. */
+export type Chat = { handle: string; dmAt: string; replied: boolean; first: string; reply: string; long?: boolean };
+
+/** Both sides wrote at least this many messages. A cold DM that got a reply rarely gets this far. */
+const LONG_CHAT = 8;
 
 type Msg = { Date?: unknown; From?: unknown; Content?: unknown };
 
@@ -55,7 +59,7 @@ export function parseTikTok(json: unknown, meHint = ''): { me: string; chats: Ch
     const mine = msgs.filter((x) => same(x.from, me));
     if (mine.length === 0) continue; // they wrote first and got no answer: not one of our cold DMs
     const theirs = msgs.filter((x) => !same(x.from, me));
-    chats.push({ handle: c.other, dmAt: mine[0].at, replied: theirs.length > 0, first: mine[0].body, reply: theirs[theirs.length - 1]?.body ?? '' });
+    chats.push({ handle: c.other, dmAt: mine[0].at, replied: theirs.length > 0, first: mine[0].body, reply: theirs[theirs.length - 1]?.body ?? '', long: mine.length >= LONG_CHAT && theirs.length >= LONG_CHAT });
   }
   chats.sort((a, b) => a.dmAt.localeCompare(b.dmAt));
   return { me, chats, found: raw.length };

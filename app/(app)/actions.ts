@@ -136,16 +136,26 @@ export async function saveLead(leadId: string, form: FormData): Promise<Result> 
   return { ok: true };
 }
 
-export async function logNote(leadId: string, form: FormData): Promise<Result> {
-  const { supabase, member } = await getCtx();
+export async function logNote(leadId: string, form: FormData): Promise<Result<{ next: string | null }>> {
+  const { supabase, member, settings } = await getCtx();
   const text = clean(form.get('text'), 1000);
   const kind = form.get('kind') === 'reply' ? 'reply' : form.get('kind') === 'dm' ? 'dm' : 'note';
   if (!text) return fail('Write something first.');
   const title = kind === 'reply' ? 'They replied' : kind === 'dm' ? 'DM sent' : 'Note';
   const { error } = await supabase.from('events').insert({ company_id: member.company_id, lead_id: leadId, member_id: member.id, kind, title, detail: text });
   if (error) return fail(error.message);
-  revalidatePath(`/leads/${leadId}`);
-  return { ok: true };
+  // Logging a DM counts as contacting them: the next contact date moves on, as "I contacted them today" does.
+  let next: string | null = null;
+  if (kind === 'dm') {
+    const date = followUpDate(todayISO(), settings.followup_days, settings.holidays, settings.skip_holidays);
+    const { data: moved } = await supabase.from('leads').update({ next_contact: date }).eq('id', leadId).not('stage', 'in', '("Client","Closed")').select('id');
+    if (moved?.length) {
+      next = shortDate(date);
+      await supabase.from('leads').update({ dm_pending: false }).eq('id', leadId); // no such column before step4.sql: the error is ignored
+    }
+  }
+  revalidatePath('/', 'layout');
+  return { ok: true, next };
 }
 
 export async function inviteMember(form: FormData): Promise<Result<{ emailed: boolean }>> {

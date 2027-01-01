@@ -227,9 +227,12 @@ export async function writeInsights(leadId: string): Promise<Result> {
   const { data: lead } = await supabase.from('leads').select('id, name, handle, bio, niche, followers, website, platform, notes, added_by').eq('id', leadId).maybeSingle();
   if (!lead) return fail('That lead was not found.');
   if (!can('page') && lead.added_by !== member.id) return fail('You are not allowed to open this lead.');
-  if (!lead.bio && !lead.niche && !lead.notes) return fail('There is too little on this profile to work from. Add the bio or a note first.');
+  // Notes live in the timeline. Older leads may also have text in the retired Notes box.
+  const { data: logged } = await supabase.from('events').select('title, detail').eq('lead_id', leadId).in('kind', ['note', 'reply', 'dm']).not('detail', 'is', null).order('created_at', { ascending: false }).limit(8);
+  const notes = [lead.notes, ...(logged ?? []).map((e) => `${e.title}: ${String(e.detail).slice(0, 400)}`)].filter(Boolean).join('\n').slice(0, 2500) || null;
+  if (!lead.bio && !lead.niche && !notes) return fail('There is too little on this profile to work from. Add the bio or a note first.');
 
-  const profile = JSON.stringify({ name: lead.name, handle: lead.handle, platform: lead.platform, bio: lead.bio, niche: lead.niche, followers: lead.followers, website: lead.website || 'none listed', notes: lead.notes });
+  const profile = JSON.stringify({ name: lead.name, handle: lead.handle, platform: lead.platform, bio: lead.bio, niche: lead.niche, followers: lead.followers, website: lead.website || 'none listed', notes });
   try {
     const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
     const msg = await anthropic.messages.create({

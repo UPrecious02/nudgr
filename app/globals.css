@@ -7,6 +7,7 @@
   --field: #3a3a3a;
   --text: #f4f1eb;
   --muted: #96918c;
+  --soft: #d6d2cb; /* long reading text: a step back from headings */
   --accent: #a51f2b;
   --accent-dark: #6b1820;
   --accent-text: #e8626c;
@@ -22,6 +23,7 @@ h1, h2, h3, button, .head { font-family: var(--head); }
 h1 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
 h2 { margin: 0; font-size: 17px; font-weight: 600; }
 p { margin: 0; }
+.main p:not([class]) { color: var(--soft); font-weight: 300; }
 a { color: var(--text); text-underline-offset: 3px; }
 button, input, textarea, select { font: inherit; color: inherit; }
 ::selection { background: var(--accent); color: #fff; }

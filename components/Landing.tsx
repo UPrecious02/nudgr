@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import '@/app/landing.css';
 
@@ -150,6 +151,7 @@ export function Landing({ photo }: { photo: string | null }) {
       const n = Math.floor(Date.now() / 520);
       if (n === beat) return;
       beat = n;
+      if (!fine.current) return; // touch screens keep to the scroll fade
       const words = el.querySelectorAll('.wd');
       const at = n % (words.length + 3);
       words.forEach((w, k) => (k === at ? w.setAttribute('data-on', '') : w.removeAttribute('data-on')));
@@ -327,6 +329,9 @@ export function Landing({ photo }: { photo: string | null }) {
           </div>
           <div className="hero-art">
             <div className="phone" role="img" aria-label="A cold DM goes unread, a follow-up email is sent, and the prospect replies">
+              <span className="pbtn pb1" /><span className="pbtn pb2" /><span className="pbtn pb3" /><span className="pbtn pb4" />
+              <div className="screen">
+              <span className="island" /><span className="homebar" />
               <div className="phone-top">
                 <div className="avatar" />
                 <div className="who"><b>Coach Dre</b>TikTok</div>
@@ -351,6 +356,7 @@ export function Landing({ photo }: { photo: string | null }) {
                   <span className={`ios ${ph === 3 ? 'off' : ''}`}>Sending from your mailbox…</span>
                   <span className={`ios ${ph === 3 ? '' : 'off'}`}><Check size={15} w={2.6} />Sent</span>
                 </div>
+              </div>
               </div>
             </div>
           </div>
@@ -464,8 +470,8 @@ export function Landing({ photo }: { photo: string | null }) {
 
         <section id="about" className="w sec about" data-reveal>
           <div className="portrait cu">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {photo ? <img src={photo} alt="Precious Triumph" loading="lazy" /> : <div className="mono" aria-hidden="true">PT</div>}
+            {/* next/image serves a small, phone-sized copy instead of the full camera file */}
+            {photo ? <div className="ph"><Image src={photo} alt="Precious Triumph" fill sizes="(max-width: 640px) 100vw, 360px" /></div> : <div className="mono" aria-hidden="true">PT</div>}
           </div>
           <div className="about-copy">
             <h2 className="h2 rv" style={d(100)}>Built by a freelancer who needed it.</h2>
@@ -481,7 +487,7 @@ export function Landing({ photo }: { photo: string | null }) {
           </div>
         </section>
 
-        <section className="w sec faq" data-reveal>
+        <section id="faq" className="w sec faq" data-reveal>
           <h2 className="h2 rv">Before you ask</h2>
           {FAQS.map(([q, a], k) => (
             <div className="qa rv" key={q} style={d(80 + k * 60)}>
@@ -512,9 +518,39 @@ export function Landing({ photo }: { photo: string | null }) {
         </section>
       </main>
 
-      <footer className="w">
-        <span>nudgr by <a href="https://precioustriumph.com">Precious Triumph</a>, PT Digital Studio</span>
-        <Link href="/login">Sign in</Link>
+      <footer className="w ft" data-reveal>
+        <div className="ft-top">
+          <div className="ft-lead rv">
+            <span className="m">Don&apos;t lose the lead.</span>
+            <span>Nudgr keeps every cold DM you send and tells you who to follow up with today.</span>
+          </div>
+          <nav className="ft-nav rv" aria-label="Footer" style={d(80)}>
+            <div>
+              <span>Product</span>
+              <a href="#how">How it works</a>
+              <a href="#about">About</a>
+              <a href="#faq">Questions</a>
+            </div>
+            <div>
+              <span>Account</span>
+              <Link href="/login">Sign in</Link>
+              <Link href="/login?new=1">Create an account</Link>
+            </div>
+            <div className="wide">
+              <span>Contact</span>
+              <a href="mailto:hello@nudgr.precioustriumph.com">hello@nudgr.precioustriumph.com</a>
+              <a href="https://precioustriumph.com">precioustriumph.com</a>
+            </div>
+          </nav>
+        </div>
+        <div className="ft-mark" role="img" aria-label="Nudgr">
+          {'nudgr'.split('').map((c, k) => <span key={k} className="wl" style={d(40 + k * 70)}>{c}</span>)}
+          <span className="wdot" aria-hidden="true" />
+        </div>
+        <div className="ft-base">
+          <span suppressHydrationWarning>© {new Date().getFullYear()} Nudgr</span>
+          <span>Built by <a href="https://precioustriumph.com">Precious Triumph</a>, PT Digital Studio</span>
+        </div>
       </footer>
     </div>
   );

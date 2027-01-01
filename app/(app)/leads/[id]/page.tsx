@@ -79,7 +79,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             {insights?.does && <div className="stack g4"><span className="label">What they do</span><p>{insights.does}</p></div>}
             {insights?.problems && <div className="stack g4"><span className="label">Likely problems</span><p>{insights.problems}</p></div>}
             {insights?.angle && <div className="stack g4"><span className="label" style={{ color: 'var(--accent-text)' }}>Angle for the pitch</span><p>{insights.angle}</p></div>}
-            {!(insights && (insights.does || insights.problems || insights.angle)) && <p className="muted small">None yet. They are written from the bio, niche and your notes.</p>}
+            {!(insights && (insights.does || insights.problems || insights.angle)) && <p className="muted small">None yet. They are written from the bio, niche and your timeline notes.</p>}
           </section>
 
           <section className="stack">
@@ -166,12 +166,15 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             </SaveForm>
           </section>
 
-          <section className="stack g12" style={{ paddingTop: 24, borderTop: '1px solid var(--line)' }}>
-            <h2>Notes</h2>
-            <SaveForm id={lead.id} label="Save notes">
-              <textarea className="field" name="notes" rows={4} aria-label="Notes" defaultValue={lead.notes ?? ''} />
-            </SaveForm>
-          </section>
+          {lead.notes && (
+            <section className="stack g12" style={{ paddingTop: 24, borderTop: '1px solid var(--line)' }}>
+              <h2>Older notes</h2>
+              <span className="muted small">New notes go in the timeline.</span>
+              <SaveForm id={lead.id} label="Save notes">
+                <textarea className="field" name="notes" rows={4} aria-label="Notes" defaultValue={lead.notes ?? ''} />
+              </SaveForm>
+            </section>
+          )}
         </aside>
       </div>
     </>

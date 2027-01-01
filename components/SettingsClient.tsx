@@ -145,7 +145,7 @@ export function TikTokImport() {
     const out = parseTikTok(json, hint);
     setMe(out.me);
     setChats(out.chats);
-    setOff({});
+    setOff(Object.fromEntries(out.chats.filter((c) => c.long).map((c) => [c.handle, true]))); // long chats start unticked
     setNote(out.chats.length === 0 ? { ok: false, text: out.found === 0 ? 'No direct messages were found in that file. Request the export in JSON format and include Direct Messages.' : 'Conversations were found, but none where you wrote. Check your username below.' } : null);
   };
 
@@ -163,12 +163,13 @@ export function TikTokImport() {
 
   const chosen = (chats ?? []).filter((c) => !off[c.handle]);
   const replied = chosen.filter((c) => c.replied).length;
+  const longs = (chats ?? []).filter((c) => c.long).length;
   const days = Math.max(1, Math.ceil((chosen.length - replied) / perDay));
 
   return (
     <div className="stack g16">
       <p className="muted">
-        Bring in the DMs you already sent. In TikTok open Settings &gt; Account &gt; Download your data, choose JSON and request it. When it is ready, unzip it and choose the .json file here. The file is read on this device and only the list below is saved.
+        Bring in the DMs you already sent. In TikTok open Settings &gt; Account &gt; Download your data, choose JSON and request it. When it is ready, unzip it and choose the .json file here. The file is read on this device and only the conversations you tick are saved.
       </p>
       <input type="file" accept=".json,application/json" className="field" aria-label="TikTok data file" onChange={(e) => pick(e.target.files?.[0])} />
       <Line note={note} />
@@ -189,12 +190,17 @@ export function TikTokImport() {
             {chosen.length} {chosen.length === 1 ? 'conversation' : 'conversations'} chosen: {chosen.length - replied} with no answer, {replied} who replied.{' '}
             <span className="muted">People who replied come due today. The rest are spread over {days} {days === 1 ? 'day' : 'days'}, oldest DM first.</span>
           </p>
+          {longs > 0 && (
+            <p className="muted small">
+              {longs} long back-and-forth {longs === 1 ? 'chat looks' : 'chats look'} like {longs === 1 ? 'a friend' : 'friends'}, so {longs === 1 ? 'it starts' : 'they start'} unticked. Tick any that are prospects.
+            </p>
+          )}
           <div className="picklist">
             {chats.map((c) => (
               <label key={c.handle} className="row g12">
                 <input type="checkbox" checked={!off[c.handle]} onChange={(e) => setOff((o) => ({ ...o, [c.handle]: !e.target.checked }))} style={{ width: 18, height: 18, accentColor: 'var(--accent)', flex: 'none' }} />
                 <span className="grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>@{c.handle}</span>
-                <span className={`small ${c.replied ? 'ok' : 'muted'}`}>{c.replied ? 'Replied' : 'No answer'}</span>
+                <span className={`small ${c.long ? 'warn' : c.replied ? 'ok' : 'muted'}`}>{c.long ? 'Long chat' : c.replied ? 'Replied' : 'No answer'}</span>
                 <span className="muted small num">{new Date(c.dmAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
               </label>
             ))}

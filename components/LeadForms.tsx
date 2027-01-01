@@ -91,6 +91,7 @@ export function DoneToday({ id }: { id: string }) {
 export function LogForm({ id }: { id: string }) {
   const ref = useRef<HTMLFormElement>(null);
   const [error, setError] = useState('');
+  const [moved, setMoved] = useState('');
   const [pending, start] = useTransition();
   return (
     <form
@@ -102,6 +103,7 @@ export function LogForm({ id }: { id: string }) {
           if (res.ok) {
             ref.current?.reset();
             setError('');
+            setMoved(res.next ? `Logged. Next contact ${res.next}.` : '');
           } else setError(res.error);
         })
       }
@@ -116,7 +118,9 @@ export function LogForm({ id }: { id: string }) {
         </select>
         <button className="btn" disabled={pending}>{pending ? 'Adding…' : 'Add to timeline'}</button>
         {error && <span className="warn small" role="alert">{error}</span>}
+        {moved && !error && <span className="ok small" role="status">{moved}</span>}
       </div>
+      <span className="muted small">Notes here are what the AI reads. Logging a DM also moves the next contact date.</span>
     </form>
   );
 }
