@@ -47,7 +47,11 @@ export default function Login() {
         },
       });
       if (error) setMsg({ text: error.message });
-      else if (!data.session) {
+      else if (data.user && data.user.identities?.length === 0) {
+        // Supabase answers a repeat sign-up with a user that has no identities, and sends no email.
+        setMode('in');
+        setMsg({ text: 'That email already has an account. Sign in instead.' });
+      } else if (!data.session) {
         setSentTo(address);
         setResent('idle');
       } else return router.replace('/overview');

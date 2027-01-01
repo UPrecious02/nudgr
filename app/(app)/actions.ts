@@ -8,6 +8,7 @@ import { STAGES, detectPlatform, profileKey, PERMS } from '@/lib/constants';
 import { headers } from 'next/headers';
 import { readMail, sendMail } from '@/lib/mail';
 import { withSignature } from '@/lib/template';
+import { approachName } from '@/lib/dm';
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 const fail = (error: string) => ({ ok: false as const, error });
@@ -34,6 +35,7 @@ export type NewLead = {
   email?: string;
   screenshot_path?: string | null;
   insights?: { does?: string; problems?: string; angle?: string } | null;
+  dm?: { text: string; approach?: string | null; edited?: boolean } | null;
 };
 
 function tidyInsights(raw: NewLead['insights']) {
@@ -51,29 +53,30 @@ export async function addLead(input: NewLead): Promise<Result<{ id: string; next
   const duplicate = await checkDuplicate(input.profile_url);
   if (duplicate) return { ok: false, error: "You've already contacted this lead", duplicate };
 
+  const dmText = clean(input.dm?.text, 1500);
   const next = followUpDate(todayISO(), settings.followup_days, settings.holidays, settings.skip_holidays);
-  const { data, error } = await supabase
-    .from('leads')
-    .insert({
-      company_id: member.company_id,
-      platform: detectPlatform(input.profile_url),
-      profile_url: input.profile_url.trim(),
-      profile_key: key,
-      name: clean(input.name, 120) ?? clean(input.handle, 120) ?? 'Unnamed prospect',
-      handle: clean(input.handle, 80),
-      bio: clean(input.bio, 600),
-      followers: clean(input.followers, 20),
-      website: clean(input.website, 200),
-      niche: clean(input.niche, 80),
-      email: clean(input.email, 200),
-      screenshot_path: input.screenshot_path ?? null,
-      insights: tidyInsights(input.insights),
-      next_contact: next,
-      added_by: member.id,
-    })
-    .select('id')
-    .single();
-  if (error) return fail(error.code === '23505' ? "You've already contacted this lead" : error.message);
+  const row: Record<string, unknown> = {
+    company_id: member.company_id,
+    platform: detectPlatform(input.profile_url),
+    profile_url: input.profile_url.trim(),
+    profile_key: key,
+    name: clean(input.name, 120) ?? clean(input.handle, 120) ?? 'Unnamed prospect',
+    handle: clean(input.handle, 80),
+    bio: clean(input.bio, 600),
+    followers: clean(input.followers, 20),
+    website: clean(input.website, 200),
+    niche: clean(input.niche, 80),
+    email: clean(input.email, 200),
+    screenshot_path: input.screenshot_path ?? null,
+    insights: tidyInsights(input.insights),
+    next_contact: next,
+    added_by: member.id,
+  };
+  const withDm = dmText ? { ...row, dm_text: dmText, dm_approach: approachName(input.dm?.approach) ? input.dm?.approach : null, dm_edited: input.dm?.edited === true } : row;
+  let { data, error } = await supabase.from('leads').insert(withDm).select('id').single();
+  // Before supabase/step4.sql has been run the DM columns do not exist: save the lead anyway. The DM is still kept in the timeline.
+  if (error && dmText && /dm_(text|approach|edited)/.test(error.message)) ({ data, error } = await supabase.from('leads').insert(row).select('id').single());
+  if (error || !data) return fail(error?.code === '23505' ? "You've already contacted this lead" : (error?.message ?? 'The prospect could not be saved.'));
 
   await supabase.from('events').insert({
     company_id: member.company_id,
@@ -81,7 +84,7 @@ export async function addLead(input: NewLead): Promise<Result<{ id: string; next
     member_id: member.id,
     kind: 'added',
     title: 'Lead added, DM sent',
-    detail: `By ${member.name || member.email}`,
+    detail: dmText ? `By ${member.name || member.email}. ${approachName(input.dm?.approach) ?? 'Own'} DM${input.dm?.edited ? ', edited' : ''}:\n${dmText}` : `By ${member.name || member.email}`,
   });
   revalidatePath('/', 'layout');
   return { ok: true, id: data.id, next: shortDate(next) };

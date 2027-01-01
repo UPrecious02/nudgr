@@ -24,6 +24,7 @@ export type Settings = {
   web_search: boolean;
   holidays: string[];
   mail: unknown;
+  dm: unknown;
 };
 
 /** The signed-in person, their company and what they are allowed to do. One lookup per request. */
@@ -60,7 +61,7 @@ export const getCtx = cache(async () => {
     supabase,
     userId,
     member: m,
-    settings: (settings ?? { company_id: m.company_id, followup_days: 3, skip_holidays: true, require_approval: true, web_search: false, holidays: [], mail: null }) as Settings,
+    settings: (settings ?? { company_id: m.company_id, followup_days: 3, skip_holidays: true, require_approval: true, web_search: false, holidays: [], mail: null, dm: null }) as Settings,
     company: (company ?? { id: m.company_id, name: 'My company' }) as { id: string; name: string },
     can,
   };

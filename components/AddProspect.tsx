@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { detectPlatform, profileKey } from '@/lib/constants';
+import { DmWriter } from '@/components/DmWriter';
 import { addLead, checkDuplicate, type Duplicate } from '@/app/(app)/actions';
 
 type Step = 'start' | 'reading' | 'check' | 'saved';
@@ -46,6 +47,7 @@ export function AddProspect({ companyId }: { companyId: string }) {
 
   const key = profileKey(link);
   const platform = detectPlatform(link);
+  const who = fields.name.trim() || fields.handle.trim() || 'this prospect';
 
   // Duplicate check as soon as a full profile link is in the box.
   useEffect(() => {
@@ -53,7 +55,7 @@ export function AddProspect({ companyId }: { companyId: string }) {
     if (!key) return;
     let live = true;
     const t = setTimeout(async () => {
-      const found = await checkDuplicate(link);
+      const found = await checkDuplicate(link).catch(() => null);
       if (live) setDup(found);
     }, 350);
     return () => {
@@ -133,10 +135,13 @@ export function AddProspect({ companyId }: { companyId: string }) {
 
   if (step === 'saved' && saved) {
     return (
-      <div className="card stack g8 rise" style={{ maxWidth: 560 }}>
-        <h2 className="ok" style={{ fontSize: 18 }}>Prospect added: {fields.name || fields.handle || 'new prospect'}</h2>
-        <p className="muted">Stage: Cold. Follow-up due {saved.next}.</p>
-        <div className="row wrap g12" style={{ marginTop: 8 }}>
+      <div className="card stack g12 rise" style={{ maxWidth: 560 }}>
+        <div className="stack g4">
+          <h2 className="ok" style={{ fontSize: 18 }}>Prospect added: {who}</h2>
+          <p className="muted">Stage: Cold. Follow-up due {saved.next}.</p>
+        </div>
+        <DmWriter leadId={saved.id} who={who} link={link.trim()} profile={{ ...fields, platform: platform === 'Other' ? '' : platform }} hold />
+        <div className="row wrap g12" style={{ paddingTop: 12, borderTop: '1px solid var(--line)' }}>
           <button className="btn primary" onClick={reset}>Add another prospect</button>
           <Link className="btn" href={`/leads/${saved.id}`}>Open their page</Link>
         </div>
@@ -145,11 +150,13 @@ export function AddProspect({ companyId }: { companyId: string }) {
   }
 
   const canRead = !!shot && !!key && !dup;
-  const canSave = !!key && !dup && !busy && (fields.name.trim() !== '' || fields.handle.trim() !== '');
+  const canNext = !!key && !dup && !busy && (fields.name.trim() !== '' || fields.handle.trim() !== '');
+  const stepLabel = step === 'check' ? 'Step 2 of 2' : 'Step 1 of 2';
 
   return (
     <div className="stack g24" style={{ maxWidth: 560 }}>
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => pick(e.target.files?.[0])} />
+      <span className="muted small" style={{ marginBottom: -12 }}>{stepLabel}</span>
 
       {!shot ? (
         <button
@@ -229,11 +236,11 @@ export function AddProspect({ companyId }: { companyId: string }) {
 
       <div className="stack g4">
         {step === 'check' ? (
-          <button className="btn primary big full" disabled={!canSave} onClick={save}>{busy ? 'Saving…' : 'Add prospect'}</button>
+          <button className="btn primary big full" disabled={!canNext} onClick={save}>{busy ? 'Saving…' : 'Add prospect'}</button>
         ) : (
           <button className="btn primary big full" disabled={!canRead || step === 'reading'} onClick={read}>{step === 'reading' ? 'Reading…' : 'Read screenshot'}</button>
         )}
-        {step !== 'check' && (
+        {(step === 'start' || step === 'reading') && (
           <button className="btn quiet full" disabled={!key || !!dup} onClick={() => setStep('check')}>
             Screenshot unclear? Fill in by hand
           </button>

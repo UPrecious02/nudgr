@@ -93,7 +93,10 @@ export function Landing({ photo }: { photo: string | null }) {
   const started = useRef<number | null>(null); // when the current step's timer began
   const autoScanned = useRef(false);
   const scanTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const lastRipple = useRef(0);
+  const dotPos = useRef<{ el: HTMLElement; x: number; y: number; on: boolean }[] | null>(null);
+  const mouse = useRef({ x: 0, y: 0 });
+  const frame = useRef(0);
+  const liveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   stepRef.current = step;
   scanRef.current = scan;
 
@@ -151,7 +154,7 @@ export function Landing({ photo }: { photo: string | null }) {
       const at = n % (words.length + 3);
       words.forEach((w, k) => (k === at ? w.setAttribute('data-on', '') : w.removeAttribute('data-on')));
       const dots = el.querySelector('[data-dots]');
-      if (n % 8 === 0 && dots?.closest('[data-reveal]')?.hasAttribute('data-in')) {
+      if (n % 8 === 0 && dots && !dots.hasAttribute('data-live') && dots.closest('[data-reveal]')?.hasAttribute('data-in')) {
         const b = dots.getBoundingClientRect();
         ripple(dots, b.left + b.width * (0.5 + 0.4 * Math.sin(n * 0.7)), b.top + b.height * (0.5 + 0.3 * Math.cos(n * 0.9)), Math.hypot(b.width, b.height), 2.5, 0.7);
       }
@@ -189,6 +192,8 @@ export function Landing({ photo }: { photo: string | null }) {
       mq.removeEventListener('change', sync);
       pointer.removeEventListener('change', sync);
       clearTimeout(scanTimer.current);
+      clearTimeout(liveTimer.current);
+      cancelAnimationFrame(frame.current);
       stop();
     };
   }, []);
@@ -232,12 +237,53 @@ export function Landing({ photo }: { photo: string | null }) {
     const dy = e.clientY - (r.top + r.height / 2);
     b.style.transform = Math.hypot(dx, dy) < 260 ? `translate3d(${(dx * 0.22).toFixed(1)}px,${(dy * 0.3).toFixed(1)}px,0)` : 'translate3d(0,0,0)';
   };
+  // The dots under the cursor swell and part around it, every frame, so the movement follows the mouse itself.
+  const enterDots = (box: HTMLElement) => {
+    clearTimeout(liveTimer.current);
+    const r = box.getBoundingClientRect();
+    dotPos.current = Array.from(box.querySelectorAll<HTMLElement>('.dot')).map((el) => {
+      const d = el.getBoundingClientRect();
+      return { el, x: d.left + d.width / 2 - r.left, y: d.top + d.height / 2 - r.top, on: false };
+    });
+    box.setAttribute('data-live', '');
+  };
   const overDots = (e: React.MouseEvent<HTMLElement>) => {
     if (!live()) return;
-    const now = Date.now();
-    if (now - lastRipple.current < 150) return;
-    lastRipple.current = now;
-    ripple(e.currentTarget, e.clientX, e.clientY, 90, 5, 1);
+    const box = e.currentTarget;
+    if (!dotPos.current) enterDots(box);
+    mouse.current = { x: e.clientX, y: e.clientY };
+    if (frame.current) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      if (!dotPos.current) return;
+      const r = box.getBoundingClientRect();
+      const reach = 110;
+      const x = mouse.current.x - r.left;
+      const y = mouse.current.y - r.top;
+      for (const dot of dotPos.current) {
+        const dx = dot.x - x;
+        const dy = dot.y - y;
+        const dist = Math.hypot(dx, dy);
+        if (dist >= reach) {
+          if (dot.on) { dot.el.style.transform = ''; dot.on = false; }
+          continue;
+        }
+        let f = 1 - dist / reach;
+        f = f * f * (3 - 2 * f);
+        const push = dist ? (7 * f) / dist : 0;
+        dot.el.style.transform = `translate(${(dx * push).toFixed(1)}px,${(dy * push).toFixed(1)}px) scale(${(1 + 0.6 * f).toFixed(2)})`;
+        dot.on = true;
+      }
+    });
+  };
+  const leaveDots = (e: React.MouseEvent<HTMLElement>) => {
+    const box = e.currentTarget;
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
+    dotPos.current?.forEach((dot) => { dot.el.style.transform = ''; });
+    dotPos.current = null;
+    clearTimeout(liveTimer.current);
+    liveTimer.current = setTimeout(() => box.removeAttribute('data-live'), 320);
   };
   const runScan = () => {
     clearTimeout(scanTimer.current);
@@ -313,7 +359,7 @@ export function Landing({ photo }: { photo: string | null }) {
         <section className="w sec problem" data-reveal>
           <h2 className="h2 rv" style={{ maxWidth: '16ch' }}><Words text="Most cold DMs are never opened." /></h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-            <div className="sent200" aria-hidden="true" data-dots onMouseMove={overDots}>
+            <div className="sent200" aria-hidden="true" data-dots onMouseMove={overDots} onMouseLeave={leaveDots}>
               {DOTS.map((kind, k) => <i key={k} className={`dot ${kind}`} style={d(k * 4)} />)}
             </div>
             <div className="legend rv" style={d(500)}>

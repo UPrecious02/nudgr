@@ -19,8 +19,8 @@
 html, body { margin: 0; background: var(--bg); color: var(--text); }
 body { font-family: 'Inter', system-ui, sans-serif; font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
 h1, h2, h3, button, .head { font-family: var(--head); }
-h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
-h2 { margin: 0; font-size: 17px; font-weight: 700; }
+h1 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+h2 { margin: 0; font-size: 17px; font-weight: 600; }
 p { margin: 0; }
 a { color: var(--text); text-underline-offset: 3px; }
 button, input, textarea, select { font: inherit; color: inherit; }
@@ -101,7 +101,7 @@ textarea.field { resize: vertical; line-height: 1.5; }
 /* stats, bars, timeline */
 .stats { display: flex; flex-wrap: wrap; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .stat { flex: 1 1 150px; padding: 20px 16px 20px 0; display: flex; flex-direction: column; gap: 6px; }
-.stat b { font-family: var(--head); font-size: 32px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+.stat b { font-family: var(--head); font-size: 32px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; }
 .bar { height: 6px; border-radius: 3px; background: var(--surface); overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: 3px; transform-origin: left; animation: grow 800ms var(--ease) backwards; }
 @keyframes grow { from { transform: scaleX(0); } }
@@ -250,3 +250,15 @@ dialog.sheet .grab { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .adm-acct, .adm-cell { transition: none; }
 }
+
+/* DM writer: approach chips and the draft box */
+.chip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--field); background: transparent; color: var(--muted); font-family: var(--head); font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease, transform 120ms var(--ease); }
+.chip:active { transform: scale(0.97); }
+.chip span { font-size: 12px; font-weight: 500; opacity: 0.75; }
+.chip[aria-pressed='true'] { background: var(--text); border-color: var(--text); color: var(--bg); }
+.chip:disabled { cursor: progress; }
+textarea.field.dm { font-size: 16px; line-height: 1.6; padding: 16px 18px; border-radius: 14px; resize: vertical; }
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover:not([aria-pressed='true']):not(:disabled) { color: var(--text); border-color: var(--muted); }
+}
+@media (prefers-reduced-motion: reduce) { .chip { transition: none; } }

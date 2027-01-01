@@ -4,6 +4,7 @@ import { getCtx } from '@/lib/session';
 import { todayISO, dueLabel, shortDate, timeLabel } from '@/lib/followup';
 import { nextStep } from '@/lib/constants';
 import { DoneToday, InsightsButton, LogForm, SaveForm, StageBar } from '@/components/LeadForms';
+import { DmWriter } from '@/components/DmWriter';
 import { EmailComposer, OutboxList, type OutboxItem } from '@/components/Outbox';
 import { readMail } from '@/lib/mail';
 import { fill, withSignature } from '@/lib/template';
@@ -101,11 +102,20 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           <section className="card stack g12" aria-label="Next contact">
             <div className="stack g4">
               <span className="label">Next contact</span>
-              <span className={`head ${due.late ? 'warn' : ''}`} style={{ fontSize: 20, fontWeight: 700 }}>
-                {open ? (lead.next_contact ? `${shortDate(lead.next_contact)}${due.late ? `, ${due.text}` : ''}` : 'No date set') : lead.stage}
+              <span className={`head ${due.late ? 'warn' : ''}`} style={{ fontSize: 20, fontWeight: 600 }}>
+                {open && lead.dm_pending ? 'DM not sent yet' : open ? (lead.next_contact ? `${shortDate(lead.next_contact)}${due.late ? `, ${due.text}` : ''}` : 'No date set') : lead.stage}
               </span>
-              <span className="muted small">{nextStep(lead)}</span>
+              <span className="muted small">{lead.dm_pending ? 'The follow-up clock starts when you send it.' : nextStep(lead)}</span>
             </div>
+            {lead.stage === 'Cold' && can('add') && (lead.dm_pending || !lead.dm_text) && (
+              <DmWriter
+                leadId={lead.id}
+                who={lead.name}
+                link={lead.profile_url}
+                pending={!!lead.dm_pending}
+                profile={{ name: lead.name, handle: lead.handle ?? '', bio: lead.bio ?? '', followers: lead.followers ?? '', website: lead.website ?? '', niche: lead.niche ?? '', platform: lead.platform === 'Other' ? '' : (lead.platform ?? '') }}
+              />
+            )}
             {waiting.length > 0 && <OutboxList items={waiting} canApprove={can('team')} />}
             {open && waiting.length === 0 && lead.email && mail && can('mail') && drafts.length > 0 && (
               <EmailComposer leadId={lead.id} to={lead.email} from={mail.user} drafts={drafts} direct={direct} suggested={suggested} />

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
+<title>Confirm your email</title>
+</head>
+<body style="margin:0;padding:0;background-color:#101010;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">One tap and your leads have a home.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#101010" style="background-color:#101010;">
+<tr>
+<td align="center" style="padding:32px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;">
+<tr>
+<td style="padding:0 8px 28px;font-family:Manrope,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;line-height:1;font-weight:700;letter-spacing:-1px;color:#F4F1EB;">nudgr<span style="color:#A51F2B;">.</span></td>
+</tr>
+<tr>
+<td bgcolor="#1D1D1D" style="background-color:#1D1D1D;border:1px solid #303030;border-radius:18px;padding:32px 28px;">
+<h1 style="margin:0 0 12px;font-family:Manrope,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:26px;line-height:1.15;font-weight:700;letter-spacing:-0.5px;color:#F4F1EB;">Confirm your email</h1>
+<p style="margin:0 0 24px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:#B8B3AD;">You're one tap from your Nudgr workspace. Confirm this address and we'll take you straight in.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0">
+<tr>
+<td bgcolor="#A51F2B" style="background-color:#A51F2B;border-radius:12px;">
+<a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:15px 28px;font-family:Manrope,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.2;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:12px;">Confirm my email</a>
+</td>
+</tr>
+</table>
+<p style="margin:24px 0 0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#96918C;">Button not working? Paste this link into your browser:<br><a href="{{ .ConfirmationURL }}" style="color:#E8626C;word-break:break-all;">{{ .ConfirmationURL }}</a></p>
+</td>
+</tr>
+<tr>
+<td style="padding:24px 8px 0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#96918C;">
+You got this because someone created a Nudgr account with {{ .Email }}. If that wasn't you, ignore this email and nothing happens.<br><br>
+Nudgr. Don't lose the lead.
+</td>
+</tr>
+</table>
+</td>
+</tr>
+</table>
+</body>
+</html>

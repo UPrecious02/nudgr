@@ -5,7 +5,7 @@
 .lp a:hover { color: #f08a92; }
 .lp .w { position: relative; width: 100%; max-width: 1120px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
 .lp .sec { padding-top: clamp(48px, 7vw, 88px); padding-bottom: clamp(48px, 7vw, 88px); }
-.lp .h2 { font-size: clamp(32px, 4.6vw, 56px); line-height: 1.05; font-weight: 700; letter-spacing: -0.035em; text-wrap: balance; }
+.lp .h2 { font-size: clamp(32px, 4.6vw, 56px); line-height: 1.05; font-weight: 600; letter-spacing: -0.035em; text-wrap: balance; }
 .lp .sub { font-size: 16px; line-height: 1.6; color: #96918c; max-width: 44ch; }
 .lp .press { transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
 .lp .press:active { transform: scale(0.97); }
@@ -41,7 +41,7 @@
 .lp .hero { padding-top: clamp(32px, 6vw, 80px); padding-bottom: clamp(56px, 8vw, 104px); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 48px 64px; }
 .lp .hero .cursor-glow { left: 72%; top: 50%; width: 380px; height: 380px; margin: -190px 0 0 -190px; opacity: 0.22; }
 .lp .hero-copy { position: relative; flex: 1 1 540px; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 24px; }
-.lp h1 { font-size: clamp(40px, calc(7vw - 16px), 80px); line-height: 1.02; font-weight: 700; letter-spacing: -0.035em; }
+.lp h1 { font-size: clamp(40px, calc(7vw - 16px), 80px); line-height: 1.02; font-weight: 600; letter-spacing: -0.035em; }
 .lp h1 > span { display: block; }
 .lp .lede { max-width: 46ch; font-size: clamp(16px, 1.4vw, 17px); line-height: 1.6; color: #96918c; text-wrap: pretty; }
 .lp .hero-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; font-size: 14px; color: #96918c; }
@@ -75,6 +75,7 @@
 .lp .rv { transition: opacity 760ms var(--ios), transform 760ms var(--ios), filter 760ms var(--ios); }
 .lp .cu { clip-path: inset(0 0 0 0 round 18px); transition: clip-path 900ms var(--ios); }
 .lp .dot { transition: transform 520ms var(--ios), opacity 520ms ease; }
+.lp .sent200[data-live] .dot { transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1), opacity 520ms ease; transition-delay: 0ms !important; }
 .lp.js-motion [data-reveal]:not([data-in]) .rv { opacity: 0; transform: translateY(34px) scale(0.97); filter: blur(6px); transition-duration: 260ms; transition-delay: 0ms !important; }
 .lp.js-motion [data-reveal]:not([data-in]) .cu { clip-path: inset(100% 0 0 0 round 18px); transition-duration: 200ms; }
 .lp.js-motion [data-reveal]:not([data-in]) .dot { transform: scale(0.2); opacity: 0.12; transition-delay: 0ms !important; }
@@ -193,7 +194,7 @@
 /* closing: move the lead from Cold to Client */
 .lp .close { padding-top: clamp(56px, 9vw, 120px); padding-bottom: clamp(56px, 7vw, 88px); display: flex; flex-direction: column; align-items: center; gap: 28px; text-align: center; }
 .lp .close .cursor-glow { left: 50%; top: 50%; width: 420px; height: 420px; margin: -210px 0 0 -210px; opacity: calc(0.16 + var(--lead, 0) * 0.05); }
-.lp .close h2 { position: relative; font-size: clamp(40px, 7vw, 84px); line-height: 1.02; font-weight: 700; letter-spacing: -0.035em; }
+.lp .close h2 { position: relative; font-size: clamp(40px, 7vw, 84px); line-height: 1.02; font-weight: 600; letter-spacing: -0.035em; }
 .lp .track { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .lp .track button { height: 44px; padding: 0 16px; border-radius: 22px; cursor: pointer; border: 1px solid #303030; background: transparent; color: #96918c; font-size: 13px; font-weight: 600; display: flex; align-items: center; white-space: nowrap; transition: background-color 420ms var(--ios), color 420ms var(--ios), border-color 420ms var(--ios), transform 420ms var(--ios); }
 .lp .track button[data-s='past'] { color: #f4f1eb; border-color: #4a4a4a; }

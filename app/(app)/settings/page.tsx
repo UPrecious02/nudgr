@@ -3,7 +3,8 @@ import { redirect } from 'next/navigation';
 import { getCtx } from '@/lib/session';
 import { hasMailKey, readMail } from '@/lib/mail';
 import { FollowUpSettings } from '@/components/TeamClient';
-import { MailboxForm, TemplatesEditor, TikTokImport, type TemplateView } from '@/components/SettingsClient';
+import { DmWriterForm, MailboxForm, TemplatesEditor, TikTokImport, type TemplateView } from '@/components/SettingsClient';
+import { APPROACHES, readDm } from '@/lib/dm';
 
 export const maxDuration = 30;
 
@@ -11,6 +12,7 @@ const TABS = [
   ['mailbox', 'Mailbox'],
   ['followups', 'Follow-ups'],
   ['templates', 'Templates'],
+  ['dm', 'DM writer'],
   ['import', 'Import'],
 ] as const;
 
@@ -41,6 +43,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       {tab === 'mailbox' && <MailboxForm mail={mail} keyReady={hasMailKey()} defaultName={member.name ?? ''} />}
       {tab === 'followups' && <FollowUpSettings days={settings.followup_days} skipHolidays={settings.skip_holidays} requireApproval={settings.require_approval} webSearch={settings.web_search} />}
       {tab === 'templates' && <TemplatesEditor templates={templates} />}
+      {tab === 'dm' && <DmWriterForm dm={readDm(settings.dm, member.name ?? '')} approaches={APPROACHES.map((a) => ({ name: a.name, when: a.when }))} />}
       {tab === 'import' && <TikTokImport />}
     </div>
   );

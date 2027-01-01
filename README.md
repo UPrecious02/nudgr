@@ -13,6 +13,7 @@ Next.js 15 (App Router) · Supabase (database, login, screenshot storage) · Ant
 - Email from your own mailbox as plain text. Team members' emails wait for the owner's Approve; they see "Sending…"
 - Settings: mailbox, follow-up rules, templates, import from a TikTok data export
 - Pipeline board, Overview with the approval queue, Team access switches, emailed invites
+- DM writer: one personalised cold DM per prospect, in your voice, with four approaches
 - Admin page at `/admin`: every account, with pause, resume and delete
 
 Not built: web search for insights, reply tracking, follow-up sequences, reports, the "Save to CRM" browser button.
@@ -47,6 +48,14 @@ Not built: web search for insights, reply tracking, follow-up sequences, reports
 3. **Sign up** at `/login` with that address and confirm the email. That login opens `/admin` and gets no company of its own.
 
 On `/admin` you can pause an account (its people are locked out at once and see "This account is paused"; nothing is deleted) or delete it (company, leads, emails, screenshots and logins).
+
+## Step four: the DM writer (do this once)
+
+1. **Database.** In Supabase > SQL Editor, paste all of `supabase/step4.sql` and run it. It is safe to run twice.
+2. **Model.** DMs are written by `claude-sonnet-5-6`. To change it, set `ANTHROPIC_WRITER_MODEL` in Vercel. Screenshots are still read by `ANTHROPIC_MODEL`.
+3. **Your voice.** In Nudgr open Settings > DM writer, check the rules, and add the DMs that got replies, each with a line on who it was for.
+
+After a prospect is added, "Write a DM for …?" is optional. Press it and Nudgr drafts the DM; you copy it, send it yourself and press "I sent it". Until then the prospect is held as "DM not sent yet" and the follow-up clock waits. The same button is on a Cold prospect's page.
 
 The first account you create becomes the owner of a new company. People you invite on the Team page sign up with the invited email and land in your company.
 
