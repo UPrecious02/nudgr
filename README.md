@@ -4,15 +4,17 @@ Prospecting workspace: add a lead from a profile screenshot, see who to contact 
 
 Next.js 15 (App Router) · Supabase (database, login, screenshot storage) · Anthropic API (reads screenshots).
 
-## What works in this step
+## What works
 
-- Sign up, sign in, and joining a company by invite
-- Add prospect: screenshot upload (compressed in the browser), profile link, duplicate warning, AI reading, manual fallback
+- Public landing page at `/`, sign up with a "check your email" screen, sign in, joining a company by invite
+- Add prospect: screenshot upload (compressed in the browser), profile link, duplicate warning, AI reading with business insights, manual fallback
 - Today and Leads list with stage tabs, and the Done tick
-- Lead page: stage bar, next contact, timeline, demo, profile, notes
-- Pipeline board, Overview, Team access switches, follow-up settings (days and holidays)
+- Lead page: stage bar, next contact, follow-up email, business insights, timeline, demo, profile, notes
+- Email from your own mailbox as plain text. Team members' emails wait for the owner's Approve; they see "Sending…"
+- Settings: mailbox, follow-up rules, templates, import from a TikTok data export
+- Pipeline board, Overview with the approval queue, Team access switches, emailed invites
 
-Not built yet (step two): sending email from your mailbox, approvals, templates editor, business insights, TikTok data import, landing page.
+Not built: web search for insights, reply tracking, follow-up sequences, reports, the "Save to CRM" browser button.
 
 ## Setup
 
@@ -24,11 +26,21 @@ Not built yet (step two): sending email from your mailbox, approvals, templates 
 3. **Run it.** `npm install`, then `npm run dev`, then open http://localhost:3000.
 4. **Deploy.** Push to GitHub, import the repo in Vercel, add the same environment variables there.
 5. **Domain.** In Vercel > Project > Domains add `nudgr-app.precioustriumph.com`. Vercel shows a CNAME record; add it in Truehost cPanel > Zone Editor.
-   In Supabase > Authentication > URL Configuration set the Site URL to that address.
+   In Supabase > Authentication > URL Configuration set the Site URL to that address, and add `https://nudgr-app.precioustriumph.com/**` under Redirect URLs so the confirmation link can sign people in.
+6. **Speed.** In Vercel > Project > Settings > Functions, set the Function Region to the one closest to your Supabase project's region (shown in Supabase > Project Settings > General). Then redeploy.
+
+## Step two: email (do this once)
+
+1. **Database.** In Supabase > SQL Editor, paste all of `supabase/step2.sql` and run it. It is safe to run twice.
+2. **Encryption key.** In Vercel > Project > Settings > Environment Variables add `MAIL_SECRET` with a long random value (run `openssl rand -hex 32` in a terminal, or type 40 or more random characters). Add the same line to `.env.local` for local runs. Keep it private. 
+3. **Deploy.** `npm install` (there is one new package), commit, push. Vercel redeploys.
+4. **Mailbox.** In Nudgr open Settings > Mailbox and enter the mail server, port 465, the email address and its password. cPanel shows the server name under Email Accounts > Connect Devices. The password is encrypted with `MAIL_SECRET` before it is stored and is never shown again.
+5. **Photo.** Put a portrait at `public/precious.jpg` and it appears in the landing page's About section.
 
 The first account you create becomes the owner of a new company. People you invite on the Team page sign up with the invited email and land in your company.
 
 ## Notes
 
 - Holidays are stored per company in `settings.holidays` as `MM-DD` strings. The default is 1 Jan, 25 Dec and 26 Dec; edit the row in Supabase to add more.
-- Security rules live in the database (row level security in `schema.sql`), so a limited team member cannot read other people's leads even through the API.
+- Security rules live in the database (row level security in `schema.sql` and `step2.sql`), so a limited team member cannot read other people's leads, or send an email without approval, even through the API.
+- TikTok import reads the JSON export in the browser. Only the usernames, dates and first lines you tick are saved.

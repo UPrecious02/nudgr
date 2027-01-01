@@ -3,16 +3,17 @@ import { notFound, redirect } from 'next/navigation';
 import { getCtx } from '@/lib/session';
 import { todayISO, dueLabel, shortDate, timeLabel } from '@/lib/followup';
 import { nextStep } from '@/lib/constants';
-import { DoneToday, LogForm, SaveForm, StageBar } from '@/components/LeadForms';
+import { DoneToday, InsightsButton, LogForm, SaveForm, StageBar } from '@/components/LeadForms';
+import { EmailComposer, OutboxList, type OutboxItem } from '@/components/Outbox';
+import { readMail } from '@/lib/mail';
+import { fill, withSignature } from '@/lib/template';
+import { writerNames } from '@/lib/session';
 
-function fill(text: string, lead: { name: string; platform: string }) {
-  const first = lead.name.trim().split(/\s+/)[0] || 'there';
-  return text.replaceAll('{{first_name}}', first).replaceAll('{{business_name}}', lead.name).replaceAll('{{platform}}', lead.platform === 'Other' ? 'social media' : lead.platform);
-}
+export const maxDuration = 30;
 
 export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase, member, can } = await getCtx();
+  const { supabase, member, settings, can } = await getCtx();
   const today = todayISO();
 
   const { data: lead } = await supabase.from('leads').select('*').eq('id', id).maybeSingle();
@@ -20,16 +21,29 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   if (!can('page') && lead.added_by !== member.id) redirect('/today');
 
   const wantTemplate = lead.stage === 'Cold' ? 'Also sent you a DM' : 'Demo check-in';
-  const [{ data: events }, { data: templates }, shot] = await Promise.all([
+  const [{ data: events }, { data: templates }, { data: queued }, shot] = await Promise.all([
     supabase.from('events').select('id, kind, title, detail, created_at').eq('lead_id', id).order('created_at', { ascending: false }).limit(100),
-    supabase.from('templates').select('name, subject, body'),
+    supabase.from('templates').select('id, name, subject, body').order('created_at', { ascending: true }),
+    supabase
+      .from('outbox')
+      .select('id, status, subject, body, to_email, error, created_by, created_at')
+      .eq('lead_id', id)
+      .in('status', ['pending', 'sending', 'failed'])
+      .order('created_at', { ascending: true }),
     lead.screenshot_path ? supabase.storage.from('screenshots').createSignedUrl(lead.screenshot_path, 3600) : Promise.resolve({ data: null }),
   ]);
-  const template = templates?.find((t) => t.name === wantTemplate) ?? templates?.[0];
-  const mailto =
-    lead.email && template
-      ? `mailto:${lead.email}?subject=${encodeURIComponent(fill(template.subject, lead))}&body=${encodeURIComponent(`${fill(template.body, lead)}\n\n${member.name ?? ''}`)}`
-      : null;
+
+  const mail = readMail(settings.mail);
+  const drafts = (templates ?? []).map((t) => ({ id: t.id, name: t.name, subject: fill(t.subject, lead), body: withSignature(fill(t.body, lead), mail?.signature ?? member.name ?? '') }));
+  const suggested = Math.max(0, drafts.findIndex((d) => d.name === wantTemplate));
+  const first = drafts[suggested];
+  const mailto = lead.email && first ? `mailto:${lead.email}?subject=${encodeURIComponent(first.subject)}&body=${encodeURIComponent(first.body)}` : null;
+  const writers = await writerNames(supabase, (queued ?? []).map((o) => o.created_by));
+  const waiting: OutboxItem[] = (queued ?? []).map((o) => {
+    const w = writers.get(o.created_by);
+    return { id: o.id, status: o.status, subject: o.subject, body: o.body, to: o.to_email ?? lead.email ?? '', error: o.error, leadId: id, leadName: lead.name, writer: w ?? 'a team member', mine: o.created_by === member.id, when: timeLabel(o.created_at, today) };
+  });
+  const direct = can('team') || !settings.require_approval;
 
   const open = lead.stage !== 'Client' && lead.stage !== 'Closed';
   const due = dueLabel(lead.next_contact, today);
@@ -56,14 +70,16 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
 
       <div className="split">
         <div className="stack g32" style={{ flex: '2 1 420px', minWidth: 0 }}>
-          {insights && (insights.does || insights.problems || insights.angle) && (
-            <section className="stack g12">
+          <section className="stack g12">
+            <div className="row between g12">
               <h2>Business insights</h2>
-              {insights.does && <div className="stack g4"><span className="label">What they do</span><p>{insights.does}</p></div>}
-              {insights.problems && <div className="stack g4"><span className="label">Likely problems</span><p>{insights.problems}</p></div>}
-              {insights.angle && <div className="stack g4"><span className="label" style={{ color: 'var(--accent-text)' }}>Angle for the pitch</span><p>{insights.angle}</p></div>}
-            </section>
-          )}
+              <InsightsButton id={lead.id} has={!!(insights && (insights.does || insights.problems || insights.angle))} />
+            </div>
+            {insights?.does && <div className="stack g4"><span className="label">What they do</span><p>{insights.does}</p></div>}
+            {insights?.problems && <div className="stack g4"><span className="label">Likely problems</span><p>{insights.problems}</p></div>}
+            {insights?.angle && <div className="stack g4"><span className="label" style={{ color: 'var(--accent-text)' }}>Angle for the pitch</span><p>{insights.angle}</p></div>}
+            {!(insights && (insights.does || insights.problems || insights.angle)) && <p className="muted small">None yet. They are written from the bio, niche and your notes.</p>}
+          </section>
 
           <section className="stack">
             <h2 style={{ marginBottom: 12 }}>Timeline</h2>
@@ -90,10 +106,15 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               </span>
               <span className="muted small">{nextStep(lead)}</span>
             </div>
-            {open && mailto && (
-              <a className="btn primary full" href={mailto}>
-                Write the follow-up email
-              </a>
+            {waiting.length > 0 && <OutboxList items={waiting} canApprove={can('team')} />}
+            {open && waiting.length === 0 && lead.email && mail && can('mail') && drafts.length > 0 && (
+              <EmailComposer leadId={lead.id} to={lead.email} from={mail.user} drafts={drafts} direct={direct} suggested={suggested} />
+            )}
+            {open && waiting.length === 0 && lead.email && !mail && mailto && (
+              <>
+                <a className="btn primary full" href={mailto}>Write the follow-up email</a>
+                <span className="muted small">Opens your mail app. {can('team') ? 'Connect your mailbox in Settings to send from here.' : 'Sending from here starts once the owner connects the mailbox.'}</span>
+              </>
             )}
             {open && !lead.email && <span className="muted small">Add their email below to write a follow-up.</span>}
             {open && <DoneToday id={lead.id} />}

@@ -1,46 +1,139 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+
+type Msg = { text: string; ok?: boolean } | null;
 
 export default function Login() {
   const router = useRouter();
   const [mode, setMode] = useState<'in' | 'up'>('in');
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ text: string; ok?: boolean } | null>(null);
+  const [msg, setMsg] = useState<Msg>(null);
+  const [email, setEmail] = useState('');
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [resent, setResent] = useState<'idle' | 'busy' | 'done' | string>('idle');
   const up = mode === 'up';
+
+  // Arriving from the confirmation link on another device or browser.
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    if (query.get('new')) setMode('up');
+    if (query.get('confirmed')) {
+      setMsg({ text: 'Email confirmed. Sign in to continue.', ok: true });
+      window.history.replaceState(null, '', '/login');
+    }
+  }, []);
+
+  const redirectTo = () => `${window.location.origin}/auth/callback`;
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const email = String(f.get('email') ?? '').trim();
     const password = String(f.get('password') ?? '');
+    const address = email.trim();
     setBusy(true);
     setMsg(null);
     const supabase = createClient();
     if (up) {
       const { data, error } = await supabase.auth.signUp({
-        email,
+        email: address,
         password,
-        options: { data: { name: String(f.get('name') ?? '').trim(), company: String(f.get('company') ?? '').trim() } },
+        options: {
+          emailRedirectTo: redirectTo(),
+          data: { name: String(f.get('name') ?? '').trim(), company: String(f.get('company') ?? '').trim() },
+        },
       });
       if (error) setMsg({ text: error.message });
-      else if (!data.session) setMsg({ text: 'Check your email and open the confirmation link, then sign in.', ok: true });
-      else return router.replace('/overview');
+      else if (!data.session) {
+        setSentTo(address);
+        setResent('idle');
+      } else return router.replace('/overview');
     } else {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) setMsg({ text: error.message === 'Invalid login credentials' ? 'That email and password do not match.' : error.message });
-      else return router.replace('/overview');
+      const { error } = await supabase.auth.signInWithPassword({ email: address, password });
+      if (error) {
+        const text =
+          error.message === 'Invalid login credentials'
+            ? 'That email and password do not match.'
+            : error.message === 'Email not confirmed'
+              ? 'Confirm your email first. Open the link we sent you, then sign in.'
+              : error.message;
+        setMsg({ text });
+      } else return router.replace('/overview');
     }
     setBusy(false);
   }
 
+  async function resend() {
+    if (!sentTo) return;
+    setResent('busy');
+    const { error } = await createClient().auth.resend({ type: 'signup', email: sentTo, options: { emailRedirectTo: redirectTo() } });
+    setResent(error ? error.message : 'done');
+  }
+
+  const wordmark = (
+    <span className="wordmark" style={{ alignSelf: 'flex-start' }}>
+      nudgr<i aria-hidden="true" />
+    </span>
+  );
+
+  if (sentTo) {
+    return (
+      <div className="auth">
+        {wordmark}
+        <main className="rise">
+          <svg aria-hidden="true" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="var(--accent-text)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3" y="5" width="18" height="14" rx="3" />
+            <path d="M4 8l8 5.5L20 8" />
+          </svg>
+          <div className="stack g8">
+            <h1 style={{ fontSize: 32 }}>Check your email</h1>
+            <p className="muted">
+              We sent a confirmation link to <span style={{ color: 'var(--text)', overflowWrap: 'anywhere' }}>{sentTo}</span>. Open it to finish creating your account.
+            </p>
+          </div>
+          <div className="stack g8">
+            <button
+              className="btn primary big full"
+              onClick={() => {
+                setSentTo(null);
+                setMode('in');
+                setMsg(null);
+                setBusy(false);
+              }}
+            >
+              I&apos;ve confirmed, sign in
+            </button>
+            <button className="btn quiet full" disabled={resent === 'busy' || resent === 'done'} onClick={resend}>
+              {resent === 'busy' ? 'Sending…' : resent === 'done' ? 'Sent again' : 'Send the email again'}
+            </button>
+            {resent !== 'idle' && resent !== 'busy' && resent !== 'done' && (
+              <p role="alert" className="warn small">{resent}</p>
+            )}
+          </div>
+          <p className="muted small" style={{ paddingTop: 20, borderTop: '1px solid var(--line)' }}>
+            Nothing after a minute? Look in spam, or{' '}
+            <button
+              className="btn quiet"
+              style={{ minHeight: 0, padding: 0, textDecoration: 'underline', fontSize: 13 }}
+              onClick={() => {
+                setSentTo(null);
+                setBusy(false);
+              }}
+            >
+              use a different email
+            </button>
+            .
+          </p>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="auth">
-      <span className="wordmark" style={{ alignSelf: 'flex-start' }}>
-        nudgr<i aria-hidden="true" />
-      </span>
+      {wordmark}
       <main>
         <div className="stack g8">
           <h1 style={{ fontSize: 32 }}>{up ? 'Create your account' : 'Sign in'}</h1>
@@ -63,7 +156,7 @@ export default function Login() {
           )}
           <label className="stack g4">
             <span className="label">Email</span>
-            <input className="field" type="email" name="email" autoComplete="email" required />
+            <input className="field" type="email" name="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           </label>
           <label className="stack g4">
             <span className="label">Password</span>
@@ -77,7 +170,14 @@ export default function Login() {
           <button className="btn primary big full" disabled={busy}>
             {busy ? 'One moment…' : up ? 'Create account' : 'Sign in'}
           </button>
-          <button type="button" className="btn quiet full" onClick={() => { setMode(up ? 'in' : 'up'); setMsg(null); }}>
+          <button
+            type="button"
+            className="btn quiet full"
+            onClick={() => {
+              setMode(up ? 'in' : 'up');
+              setMsg(null);
+            }}
+          >
             {up ? 'I already have an account' : 'New here? Create an account'}
           </button>
         </form>

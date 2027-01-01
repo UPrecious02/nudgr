@@ -5,6 +5,9 @@ import { redirect } from 'next/navigation';
 import { getCtx } from '@/lib/session';
 import { followUpDate, todayISO, shortDate } from '@/lib/followup';
 import { STAGES, detectPlatform, profileKey, PERMS } from '@/lib/constants';
+import { headers } from 'next/headers';
+import { readMail, sendMail } from '@/lib/mail';
+import { withSignature } from '@/lib/template';
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 const fail = (error: string) => ({ ok: false as const, error });
@@ -30,7 +33,14 @@ export type NewLead = {
   niche?: string;
   email?: string;
   screenshot_path?: string | null;
+  insights?: { does?: string; problems?: string; angle?: string } | null;
 };
+
+function tidyInsights(raw: NewLead['insights']) {
+  if (!raw) return null;
+  const out = { does: clean(raw.does, 500) ?? '', problems: clean(raw.problems, 500) ?? '', angle: clean(raw.angle, 500) ?? '' };
+  return out.does || out.problems || out.angle ? out : null;
+}
 
 export async function addLead(input: NewLead): Promise<Result<{ id: string; next: string }> | { ok: false; error: string; duplicate: Duplicate }> {
   const { supabase, member, settings, can } = await getCtx();
@@ -57,6 +67,7 @@ export async function addLead(input: NewLead): Promise<Result<{ id: string; next
       niche: clean(input.niche, 80),
       email: clean(input.email, 200),
       screenshot_path: input.screenshot_path ?? null,
+      insights: tidyInsights(input.insights),
       next_contact: next,
       added_by: member.id,
     })
@@ -134,15 +145,33 @@ export async function logNote(leadId: string, form: FormData): Promise<Result> {
   return { ok: true };
 }
 
-export async function inviteMember(form: FormData): Promise<Result> {
-  const { supabase, member, can } = await getCtx();
+export async function inviteMember(form: FormData): Promise<Result<{ emailed: boolean }>> {
+  const { supabase, member, company, settings, can } = await getCtx();
   if (!can('team')) return fail('Only people with team access can invite.');
   const email = (clean(form.get('email'), 200) ?? '').toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail('Enter a full email address.');
-  const { error } = await supabase.from('members').insert({ company_id: member.company_id, email, name: clean(form.get('name'), 80), perms: { add: true } });
+  const name = clean(form.get('name'), 80);
+  const { error } = await supabase.from('members').insert({ company_id: member.company_id, email, name, perms: { add: true } });
   if (error) return fail(error.code === '23505' ? 'That person is already on the team.' : error.message);
   revalidatePath('/team');
-  return { ok: true };
+
+  // The invite goes out from the connected mailbox. Without one, the owner passes the address on themselves.
+  const mail = readMail(settings.mail);
+  let emailed = false;
+  if (mail) {
+    const h = await headers();
+    const host = h.get('x-forwarded-host') ?? h.get('host') ?? '';
+    const site = host ? `${host.startsWith('localhost') ? 'http' : 'https'}://${host}` : '';
+    const me = member.name || member.email;
+    const text = `Hi${name ? ` ${name}` : ''},\n\n${me} invited you to ${company.name} on Nudgr, where we keep track of our leads and follow-ups.\n\nCreate your account here, using this email address (${email}):\n${site}/login?new=1\n\nYou will land in ${company.name} straight away.`;
+    try {
+      await sendMail(supabase, mail, { to: email, subject: `${me} invited you to ${company.name} on Nudgr`, text: withSignature(text, mail.signature) });
+      emailed = true;
+    } catch {
+      emailed = false;
+    }
+  }
+  return { ok: true, emailed };
 }
 
 export async function setPerm(memberId: string, perm: string, value: boolean): Promise<Result> {

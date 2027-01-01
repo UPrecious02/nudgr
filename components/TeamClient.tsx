@@ -44,7 +44,7 @@ export function InviteForm() {
           const res = await inviteMember(fd);
           if (res.ok) {
             ref.current?.reset();
-            setMsg({ ok: true, text: `Added. Ask them to create an account at this address with ${email}. They land in your company with the access set below.` });
+            setMsg({ ok: true, text: res.emailed ? `Invite emailed to ${email}. They land in your company with the access set below.` : `Added, but no email went out. Ask them to create an account here with ${email}. Connect your mailbox in Settings to email invites.` });
           } else setMsg({ ok: false, text: res.error });
         })
       }
@@ -102,8 +102,8 @@ export function FollowUpSettings({ days, skipHolidays, requireApproval, webSearc
   };
   const rows = [
     { key: 'skip_holidays' as const, on: skipHolidays, label: 'Wait out public holidays', note: 'A holiday inside the wait adds a day, and nobody comes due on a holiday.' },
-    { key: 'require_approval' as const, on: requireApproval, label: 'Assistant emails wait for my approval', note: 'They see "Sending…" until you press Approve. Email sending arrives in the next build step.' },
-    { key: 'web_search' as const, on: webSearch, label: 'Search the web for business insights', note: 'Off for launch. Adds about $0.02 per lead when on.' },
+    { key: 'require_approval' as const, on: requireApproval, label: 'Assistant emails wait for my approval', note: 'They see "Sending…" until you press Approve on the Overview.' },
+    { key: 'web_search' as const, on: webSearch, label: 'Search the web for business insights', note: 'Not available yet. Insights are written from the profile only.' },
   ];
   return (
     <div className="stack">
@@ -124,7 +124,7 @@ export function FollowUpSettings({ days, skipHolidays, requireApproval, webSearc
             <span>{r.label}</span>
             <span className="muted small">{r.note}</span>
           </div>
-          <Switch on={r.on} label={r.label} onChange={(v) => saveSettings({ [r.key]: v })} />
+          <Switch on={r.on} label={r.label} disabled={r.key === 'web_search'} onChange={(v) => saveSettings({ [r.key]: v })} />
         </div>
       ))}
     </div>

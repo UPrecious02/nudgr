@@ -1,13 +1,16 @@
 import Link from 'next/link';
-import { getCtx } from '@/lib/session';
+import { getCtx, writerNames } from '@/lib/session';
 import { todayISO, dueLabel, shortDate, timeLabel } from '@/lib/followup';
 import { STAGES, STAGE_COLOR, nextStep, type Stage } from '@/lib/constants';
+import { OutboxList, type OutboxItem } from '@/components/Outbox';
+
+export const maxDuration = 30;
 
 export default async function Overview() {
-  const { supabase } = await getCtx();
+  const { supabase, member, can } = await getCtx();
   const today = todayISO();
 
-  const [{ data: light }, { data: queue }, { data: recent }] = await Promise.all([
+  const [{ data: light }, { data: queue }, { data: recent }, { data: queued }] = await Promise.all([
     supabase.from('leads').select('stage, next_contact').limit(10000),
     supabase
       .from('leads')
@@ -17,7 +20,22 @@ export default async function Overview() {
       .order('next_contact', { ascending: true })
       .limit(5),
     supabase.from('events').select('id, title, created_at, lead_id, leads(name)').order('created_at', { ascending: false }).limit(6),
+    supabase
+      .from('outbox')
+      .select('id, status, subject, body, to_email, error, created_by, created_at, lead_id, leads(name)')
+      .in('status', ['pending', 'sending', 'failed'])
+      .order('created_at', { ascending: true })
+      .limit(30),
   ]);
+
+  const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? (v[0] ?? null) : v);
+  const approver = can('team');
+  const writers = await writerNames(supabase, (queued ?? []).map((o) => o.created_by));
+  const waiting: OutboxItem[] = (queued ?? []).map((o) => {
+    const w = writers.get(o.created_by);
+    const l = one(o.leads) as { name: string } | null;
+    return { id: o.id, status: o.status, subject: o.subject, body: o.body, to: o.to_email ?? '', error: o.error, leadId: o.lead_id, leadName: l?.name ?? 'Lead', writer: w ?? 'a team member', mine: o.created_by === member.id, when: timeLabel(o.created_at, today) };
+  });
 
   const by: Record<string, number> = {};
   for (const s of STAGES) by[s] = 0;
@@ -54,6 +72,16 @@ export default async function Overview() {
           </Link>
         )}
       </header>
+
+      {waiting.length > 0 && (
+        <section className="stack" aria-label={approver ? 'Waiting for your approval' : 'Your emails'}>
+          <div className="row between g12" style={{ paddingBottom: 4, alignItems: 'baseline' }}>
+            <h2>{approver ? 'Waiting for your approval' : 'Your emails'}</h2>
+            <span className="muted small">{waiting.length} {waiting.length === 1 ? 'email' : 'emails'}</span>
+          </div>
+          <OutboxList items={waiting} canApprove={approver} showLead />
+        </section>
+      )}
 
       <section className="stats" aria-label="Totals">
         {stats.map(([label, n, hot]) => (

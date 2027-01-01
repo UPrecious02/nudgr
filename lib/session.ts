@@ -1,5 +1,6 @@
 import { cache } from 'react';
 import { redirect } from 'next/navigation';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
 import type { Perm } from '@/lib/constants';
 
@@ -22,20 +23,22 @@ export type Settings = {
   require_approval: boolean;
   web_search: boolean;
   holidays: string[];
+  mail: unknown;
 };
 
 /** The signed-in person, their company and what they are allowed to do. One lookup per request. */
 export const getCtx = cache(async () => {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect('/login');
+  // Checks the login token on this server where possible, which avoids a round trip to Supabase on every page.
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (!claims?.sub) redirect('/login');
+  const userId = claims.sub;
 
-  const find = () => supabase.from('members').select('*').eq('user_id', user.id).maybeSingle();
+  const find = () => supabase.from('members').select('*').eq('user_id', userId).maybeSingle();
   let { data: member } = await find();
   if (!member) {
-    const meta = (user.user_metadata ?? {}) as { company?: string; name?: string };
+    const meta = (claims.user_metadata ?? {}) as { company?: string; name?: string };
     const { error } = await supabase.rpc('bootstrap_account', { p_company: meta.company ?? '', p_name: meta.name ?? '' });
     if (error) throw new Error(`Could not set up your account: ${error.message}`);
     ({ data: member } = await find());
@@ -51,10 +54,20 @@ export const getCtx = cache(async () => {
   const can = (p: Perm) => m.role === 'owner' || m.perms?.[p] === true;
   return {
     supabase,
-    user,
+    userId,
     member: m,
-    settings: (settings ?? { company_id: m.company_id, followup_days: 3, skip_holidays: true, require_approval: true, web_search: false, holidays: [] }) as Settings,
+    settings: (settings ?? { company_id: m.company_id, followup_days: 3, skip_holidays: true, require_approval: true, web_search: false, holidays: [], mail: null }) as Settings,
     company: (company ?? { id: m.company_id, name: 'My company' }) as { id: string; name: string },
     can,
   };
 });
+
+/** Names for a list of member ids, for "Written by …" lines. */
+export async function writerNames(supabase: SupabaseClient, ids: (string | null)[]): Promise<Map<string | null, string>> {
+  const wanted = [...new Set(ids.filter((v): v is string => !!v))];
+  const out = new Map<string | null, string>();
+  if (wanted.length === 0) return out;
+  const { data } = await supabase.from('members').select('id, name, email').in('id', wanted);
+  for (const m of data ?? []) out.set(m.id, m.name || m.email);
+  return out;
+}

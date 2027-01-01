@@ -1,8 +1,22 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
+const isOpen = (path: string) => path === '/' || path.startsWith('/login') || path.startsWith('/auth');
+
 // Keeps the login session fresh and sends signed-out visitors to /login.
 export async function middleware(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  const hasSession = request.cookies.getAll().some((c) => c.name.startsWith('sb-') && c.name.includes('auth-token'));
+
+  // No login cookie: nothing to check, so answer straight away without calling Supabase.
+  if (!hasSession) {
+    if (isOpen(path)) return NextResponse.next({ request });
+    const url = request.nextUrl.clone();
+    url.pathname = '/login';
+    url.search = '';
+    return NextResponse.redirect(url);
+  }
+
   let response = NextResponse.next({ request });
   const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     cookies: {
@@ -16,20 +30,19 @@ export async function middleware(request: NextRequest) {
       },
     },
   });
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data } = await supabase.auth.getClaims();
+  const signedIn = !!data?.claims?.sub;
 
-  const path = request.nextUrl.pathname;
-  const open = path === '/' || path.startsWith('/login');
-  if (!user && !open) {
+  if (!signedIn && !isOpen(path)) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
+    url.search = '';
     return NextResponse.redirect(url);
   }
-  if (user && open) {
+  if (signedIn && (path === '/' || path.startsWith('/login'))) {
     const url = request.nextUrl.clone();
     url.pathname = '/overview';
+    url.search = '';
     return NextResponse.redirect(url);
   }
   return response;

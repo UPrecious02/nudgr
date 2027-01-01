@@ -3,6 +3,7 @@
 import { useRef, useState, useTransition } from 'react';
 import { STAGES } from '@/lib/constants';
 import { logNote, markDone, saveLead, setStage } from '@/app/(app)/actions';
+import { writeInsights } from '@/app/(app)/mail-actions';
 
 export function StageBar({ id, stage }: { id: string; stage: string }) {
   const [current, setCurrent] = useState(stage);
@@ -117,5 +118,28 @@ export function LogForm({ id }: { id: string }) {
         {error && <span className="warn small" role="alert">{error}</span>}
       </div>
     </form>
+  );
+}
+
+export function InsightsButton({ id, has }: { id: string; has: boolean }) {
+  const [error, setError] = useState('');
+  const [pending, start] = useTransition();
+  return (
+    <span className="row g8">
+      {error && <span className="warn small" role="alert">{error}</span>}
+      <button
+        className="btn quiet"
+        style={{ minHeight: 36 }}
+        disabled={pending}
+        onClick={() =>
+          start(async () => {
+            const res = await writeInsights(id);
+            setError(res.ok ? '' : res.error);
+          })
+        }
+      >
+        {pending ? 'Writing…' : has ? 'Write again' : 'Write insights'}
+      </button>
+    </span>
   );
 }

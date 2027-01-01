@@ -38,6 +38,7 @@ export function AddProspect({ companyId }: { companyId: string }) {
   const [dup, setDup] = useState<Duplicate | null>(null);
   const [fields, setFields] = useState<Fields>(EMPTY);
   const [unsure, setUnsure] = useState<string[]>([]);
+  const [insights, setInsights] = useState<{ does?: string; problems?: string; angle?: string } | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<{ id: string; next: string } | null>(null);
@@ -84,6 +85,7 @@ export function AddProspect({ companyId }: { companyId: string }) {
       if (!res.ok) throw new Error(data.error || 'The screenshot could not be read.');
       setFields({ ...EMPTY, ...data.fields });
       setUnsure(data.unsure ?? []);
+      setInsights(data.insights ?? null);
     } catch (err) {
       setNote(`${err instanceof Error ? err.message : 'The screenshot could not be read.'} Fill in the fields by hand.`);
     }
@@ -103,7 +105,7 @@ export function AddProspect({ companyId }: { companyId: string }) {
         return;
       }
     }
-    const res = await addLead({ profile_url: link, ...fields, screenshot_path: path });
+    const res = await addLead({ profile_url: link, ...fields, screenshot_path: path, insights });
     setBusy(false);
     if (res.ok) {
       setSaved({ id: res.id, next: res.next });
@@ -120,6 +122,7 @@ export function AddProspect({ companyId }: { companyId: string }) {
     setLink('');
     setFields(EMPTY);
     setUnsure([]);
+    setInsights(null);
     setNote('');
     setSaved(null);
   }
