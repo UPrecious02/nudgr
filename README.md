@@ -13,6 +13,7 @@ Next.js 15 (App Router) · Supabase (database, login, screenshot storage) · Ant
 - Email from your own mailbox as plain text. Team members' emails wait for the owner's Approve; they see "Sending…"
 - Settings: mailbox, follow-up rules, templates, import from a TikTok data export
 - Pipeline board, Overview with the approval queue, Team access switches, emailed invites
+- Admin page at `/admin`: every account, with pause, resume and delete
 
 Not built: web search for insights, reply tracking, follow-up sequences, reports, the "Save to CRM" browser button.
 
@@ -32,10 +33,20 @@ Not built: web search for insights, reply tracking, follow-up sequences, reports
 ## Step two: email (do this once)
 
 1. **Database.** In Supabase > SQL Editor, paste all of `supabase/step2.sql` and run it. It is safe to run twice.
-2. **Encryption key.** In Vercel > Project > Settings > Environment Variables add `MAIL_SECRET` with a long random value (run `openssl rand -hex 32` in a terminal, or type 40 or more random characters). Add the same line to `.env.local` for local runs. Keep it private. 
+2. **Encryption key.** In Vercel > Project > Settings > Environment Variables add `MAIL_SECRET` with a long random value (run `openssl rand -hex 32` in a terminal, or type 40 or more random characters). Add the same line to `.env.local` for local runs. Keep it private. If you ever change it, enter the mailbox password again in Settings.
 3. **Deploy.** `npm install` (there is one new package), commit, push. Vercel redeploys.
 4. **Mailbox.** In Nudgr open Settings > Mailbox and enter the mail server, port 465, the email address and its password. cPanel shows the server name under Email Accounts > Connect Devices. The password is encrypted with `MAIL_SECRET` before it is stored and is never shown again.
 5. **Photo.** Put a portrait at `public/precious.jpg` and it appears in the landing page's About section.
+
+## Step three: the admin page (do this once)
+
+1. **Database.** In Supabase > SQL Editor, paste all of `supabase/step3.sql` and run it. It is safe to run twice.
+2. **Make yourself the admin.** In the same SQL Editor run this one line with your own address, in lower case:
+   `insert into admins (email) values ('you@example.com') on conflict do nothing;`
+   Only addresses in that table can open `/admin`. The address is stored in the database only, not in this code.
+3. **Sign up** at `/login` with that address and confirm the email. That login opens `/admin` and gets no company of its own.
+
+On `/admin` you can pause an account (its people are locked out at once and see "This account is paused"; nothing is deleted) or delete it (company, leads, emails, screenshots and logins).
 
 The first account you create becomes the owner of a new company. People you invite on the Team page sign up with the invited email and land in your company.
 

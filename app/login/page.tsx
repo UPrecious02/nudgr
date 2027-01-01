@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 
@@ -73,9 +74,9 @@ export default function Login() {
   }
 
   const wordmark = (
-    <span className="wordmark" style={{ alignSelf: 'flex-start' }}>
+    <Link href="/" className="wordmark" style={{ alignSelf: 'flex-start' }} aria-label="Nudgr home">
       nudgr<i aria-hidden="true" />
-    </span>
+    </Link>
   );
 
   if (sentTo) {

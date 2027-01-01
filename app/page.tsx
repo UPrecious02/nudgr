@@ -9,7 +9,8 @@ export const metadata: Metadata = {
 };
 
 export default function Home() {
-  // Drop a portrait at public/precious.jpg and it appears in the About section.
-  const photo = fs.existsSync(path.join(process.cwd(), 'public', 'precious.jpg'));
-  return <Landing photo={photo} />;
+  // Drop a portrait named "precious" (.jpg, .jpeg, .png or .webp, any letter case) in public/ and it appears in the About section.
+  const dir = path.join(process.cwd(), 'public');
+  const file = fs.existsSync(dir) ? fs.readdirSync(dir).find((f) => /^precious\.(jpe?g|png|webp)$/i.test(f)) : undefined;
+  return <Landing photo={file ? `/${file}` : null} />;
 }

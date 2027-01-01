@@ -25,6 +25,9 @@ export async function POST(req: Request) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return Response.json({ error: 'Sign in first.' }, { status: 401 });
+  // Paused accounts and logins without a company cannot spend AI credits.
+  const { data: seat } = await supabase.from('members').select('id').eq('user_id', user.id).maybeSingle();
+  if (!seat) return Response.json({ error: 'This account cannot add prospects right now.' }, { status: 403 });
   if (!process.env.ANTHROPIC_API_KEY) return Response.json({ error: 'AI reading is not set up.' }, { status: 501 });
 
   let image = '';
