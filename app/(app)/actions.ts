@@ -216,12 +216,13 @@ export async function removeMember(memberId: string): Promise<Result> {
   return { ok: true };
 }
 
-export async function saveSettings(patch: { followup_days?: number; skip_holidays?: boolean; require_approval?: boolean; web_search?: boolean; timezone?: string; moving?: { ramadan?: string; fitr?: string; adha?: string } }): Promise<Result> {
+export async function saveSettings(patch: { followup_days?: number; skip_holidays?: boolean; require_approval?: boolean; web_search?: boolean; research_cap?: number; timezone?: string; moving?: { ramadan?: string; fitr?: string; adha?: string } }): Promise<Result> {
   const { supabase, member, can } = await getCtx();
   if (!can('team')) return fail('Only people with settings access can change this.');
   const out: Record<string, unknown> = {};
   if (typeof patch.followup_days === 'number') out.followup_days = Math.min(30, Math.max(1, Math.round(patch.followup_days)));
   for (const k of ['skip_holidays', 'require_approval', 'web_search'] as const) if (typeof patch[k] === 'boolean') out[k] = patch[k];
+  if (typeof patch.research_cap === 'number' && Number.isFinite(patch.research_cap)) out.research_cap = Math.min(20000, Math.max(0, Math.round(patch.research_cap)));
   if (typeof patch.timezone === 'string') {
     if (safeTz(patch.timezone) !== patch.timezone) return fail('That time zone is not recognised.');
     out.timezone = patch.timezone;
@@ -235,7 +236,7 @@ export async function saveSettings(patch: { followup_days?: number; skip_holiday
     out.moving = moving;
   }
   const { error } = await supabase.from('settings').update(out).eq('company_id', member.company_id);
-  if (error) return fail(/timezone|moving/.test(error.message) ? 'Run supabase/step5.sql in Supabase first, then try again.' : error.message);
+  if (error) return fail(/research_/.test(error.message) ? 'Run supabase/step6.sql in Supabase first, then try again.' : /timezone|moving/.test(error.message) ? 'Run supabase/step5.sql in Supabase first, then try again.' : error.message);
   revalidatePath('/', 'layout');
   return { ok: true };
 }

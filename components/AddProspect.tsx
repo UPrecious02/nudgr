@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { detectPlatform, profileKey } from '@/lib/constants';
 import { DmWriter } from '@/components/DmWriter';
 import { addLead, checkDuplicate, type Duplicate } from '@/app/(app)/actions';
+import { writeInsights } from '@/app/(app)/mail-actions';
 
 type Step = 'start' | 'reading' | 'check' | 'saved';
 type Fields = { name: string; handle: string; followers: string; bio: string; website: string; niche: string; email: string };
@@ -32,7 +33,7 @@ function toBase64(blob: Blob): Promise<string> {
   });
 }
 
-export function AddProspect({ companyId }: { companyId: string }) {
+export function AddProspect({ companyId, web }: { companyId: string; web: boolean }) {
   const [step, setStep] = useState<Step>('start');
   const [shot, setShot] = useState<{ blob: Blob; url: string } | null>(null);
   const [link, setLink] = useState('');
@@ -43,6 +44,25 @@ export function AddProspect({ companyId }: { companyId: string }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<{ id: string; next: string } | null>(null);
+  // "Research this business": on unless it was switched off last time, which is remembered on this device.
+  const [research, setResearch] = useState(true);
+  const [found, setFound] = useState<'idle' | 'running' | 'done' | string>('idle');
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem('nudgr_research') === 'off') setResearch(false);
+    } catch {
+      /* stays on */
+    }
+  }, []);
+  const flipResearch = () => {
+    const next = !research;
+    setResearch(next);
+    try {
+      window.localStorage.setItem('nudgr_research', next ? 'on' : 'off');
+    } catch {
+      /* the choice then lasts for this page only */
+    }
+  };
   const fileRef = useRef<HTMLInputElement>(null);
 
   const key = profileKey(link);
@@ -113,6 +133,12 @@ export function AddProspect({ companyId }: { companyId: string }) {
     if (res.ok) {
       setSaved({ id: res.id, next: res.next });
       setStep('saved');
+      if (web && research) {
+        setFound('running');
+        writeInsights(res.id, { research: true })
+          .then((r) => setFound(r.ok ? (r.note ?? 'done') : r.error))
+          .catch(() => setFound('The research did not finish. Run it from their page.'));
+      } else setFound('idle');
     } else {
       if ('duplicate' in res) setDup(res.duplicate);
       setNote(res.error);
@@ -140,6 +166,9 @@ export function AddProspect({ companyId }: { companyId: string }) {
         <div className="stack g4">
           <h2 className="ok" style={{ fontSize: 18 }}>Prospect added: {who}</h2>
           <p className="muted">Stage: Cold. Follow-up due {saved.next}.</p>
+          <span className={`small ${found === 'done' ? 'ok' : 'muted'}`} role="status">
+            {found === 'running' ? 'Researching the business. Stay on this screen for about a minute.' : found === 'done' ? 'Research done. The insights are on their page.' : found === 'idle' ? (web ? 'Not researched. You can run it from their page.' : '') : found}
+          </span>
         </div>
         <DmWriter leadId={saved.id} who={who} link={link.trim()} profile={{ ...fields, platform: platform === 'Other' ? '' : platform }} hold />
         <div className="row wrap g12" style={{ paddingTop: 12, borderTop: '1px solid var(--line)' }}>
@@ -231,6 +260,16 @@ export function AddProspect({ companyId }: { companyId: string }) {
             <label className="stack g4"><span className="label">Email, if you have it</span><input className={flag('email')} type="email" value={fields.email} onChange={set('email')} /></label>
           </div>
         </div>
+      )}
+
+      {web && (
+        <button className="switch-row" role="switch" aria-checked={research} onClick={flipResearch}>
+          <span className="stack" style={{ gap: 2, minWidth: 0 }}>
+            <span style={{ fontWeight: 500 }}>Research this business</span>
+            <span className="muted tiny">{research ? 'Searches the web and reads their site. Uses your credit.' : 'Off. Use this when you have already messaged them.'}</span>
+          </span>
+          <span className="sw" data-on={research} aria-hidden="true"><i /></span>
+        </button>
       )}
 
       {note && <p role="alert" className="warn small">{note}</p>}

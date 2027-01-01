@@ -25,6 +25,8 @@ export function DmWriter({ leadId, who, link, profile, hold = false, pending = f
   const [noticed, setNoticed] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState('');
+  const [own, setOwn] = useState(false); // the box for a DM that was sent without Nudgr
+  const [ownText, setOwnText] = useState('');
   const turn = useRef(0);
   const place = profile.platform || 'their profile';
 
@@ -66,10 +68,10 @@ export function DmWriter({ leadId, who, link, profile, hold = false, pending = f
     }
   }
 
-  async function sent(withText: boolean) {
+  async function sent(withText: boolean, pasted = '') {
     setBusy(true);
     setError('');
-    const text = withText ? dm.trim() : '';
+    const text = pasted.trim() || (withText ? dm.trim() : '');
     const res = await sentDm(leadId, text ? { text, approach: written ? approach : null, edited: !!written && text !== written.trim() } : null).catch(() => ({ ok: false as const, error: 'That did not save. Check your connection and try again.' }));
     setBusy(false);
     if (!res.ok) return setError(res.error);
@@ -90,8 +92,21 @@ export function DmWriter({ leadId, who, link, profile, hold = false, pending = f
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-text)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" /></svg>
             Write a DM for {who}?
           </button>
-          {held && <button className="btn quiet" disabled={busy} onClick={() => sent(false)}>{busy ? 'Saving…' : 'I already sent my own'}</button>}
+          {!own && <button className="btn quiet" disabled={busy} onClick={() => setOwn(true)}>I already sent my own DM</button>}
         </div>
+        {own && (
+          <div className="stack g8 rise" style={{ paddingTop: 12, borderTop: '1px solid var(--line)' }}>
+            <label className="stack" style={{ gap: 6 }}>
+              <span className="label">Paste the DM you sent</span>
+              <textarea className="field" rows={4} value={ownText} placeholder="Paste it here" onChange={(e) => setOwnText(e.target.value)} />
+            </label>
+            <span className="muted tiny">Saved on their timeline. Nudgr reads it when it writes your next message. You can also save without pasting.</span>
+            <div className="row wrap" style={{ gap: 10 }}>
+              <button className="btn primary" disabled={busy} onClick={() => sent(false, ownText)}>{busy ? 'Saving…' : 'Save my DM'}</button>
+              <button className="btn quiet" disabled={busy} onClick={() => setOwn(false)}>Cancel</button>
+            </div>
+          </div>
+        )}
         {error && <span className="warn small" role="alert">{error}</span>}
       </div>
     );

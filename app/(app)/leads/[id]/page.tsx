@@ -3,14 +3,16 @@ import { notFound, redirect } from 'next/navigation';
 import { getCtx } from '@/lib/session';
 import { todayISO, dueLabel, shortDate, timeLabel } from '@/lib/followup';
 import { nextStep } from '@/lib/constants';
-import { DoneToday, InsightsButton, LogForm, SaveForm, StageBar } from '@/components/LeadForms';
+import { DoneToday, LogForm, SaveForm, StageBar } from '@/components/LeadForms';
+import { Fold, ResearchButton, StepMessage } from '@/components/LeadExtras';
 import { DmWriter } from '@/components/DmWriter';
 import { EmailComposer, OutboxList, type OutboxItem } from '@/components/Outbox';
 import { readMail } from '@/lib/mail';
 import { fill, withSignature } from '@/lib/template';
 import { writerNames } from '@/lib/session';
 
-export const maxDuration = 30;
+// Web research and the writing that follows it can take most of a minute.
+export const maxDuration = 60;
 
 export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -48,7 +50,10 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
 
   const open = lead.stage !== 'Client' && lead.stage !== 'Closed';
   const due = dueLabel(lead.next_contact, today);
-  const insights = lead.insights as { does?: string; problems?: string; angle?: string } | null;
+  const insights = lead.insights as { does?: string; problems?: string; angle?: string; offer?: string; online?: string; sources?: string[]; researched_at?: string } | null;
+  const hasInsights = !!(insights && (insights.does || insights.problems || insights.angle));
+  const hasFirstDm = !!lead.dm_text || (events ?? []).some((e) => e.kind === 'dm' && !!e.detail && String(e.detail).includes('\n'));
+  const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
   const meta = [lead.platform, lead.handle, lead.niche, lead.followers ? `${lead.followers} followers` : null].filter(Boolean).join(' · ');
 
   return (
@@ -72,35 +77,46 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
       </header>
 
       <div className="split">
-        <div className="stack g32" style={{ flex: '2 1 420px', minWidth: 0 }}>
-          <section className="stack g12">
-            <div className="row between g12">
-              <h2>Business insights</h2>
-              <InsightsButton id={lead.id} has={!!(insights && (insights.does || insights.problems || insights.angle))} />
-            </div>
+        <div className="stack accs" style={{ flex: '2 1 420px', minWidth: 0 }}>
+          <Fold title="Business insights" start="open" note={<ResearchButton id={lead.id} has={hasInsights} web={!!settings.web_search} />}>
+            {insights?.researched_at && <span className="muted tiny">Researched on the web, {shortDate(insights.researched_at.slice(0, 10))}</span>}
             {insights?.does && <div className="stack g4"><span className="label">What they do</span><p>{insights.does}</p></div>}
+            {insights?.offer && <div className="stack g4"><span className="label">What they sell</span><p>{insights.offer}</p></div>}
+            {insights?.online && <div className="stack g4"><span className="label">Online today</span><p>{insights.online}</p></div>}
             {insights?.problems && <div className="stack g4"><span className="label">Likely problems</span><p>{insights.problems}</p></div>}
             {insights?.angle && <div className="stack g4"><span className="label" style={{ color: 'var(--accent-text)' }}>Angle for the pitch</span><p>{insights.angle}</p></div>}
-            {!(insights && (insights.does || insights.problems || insights.angle)) && <p className="muted small">None yet. They are written from the bio, niche and your timeline notes.</p>}
-          </section>
+            {!!insights?.sources?.length && (
+              <span className="muted tiny" style={{ overflowWrap: 'anywhere' }}>
+                From: {insights.sources.map((u, i) => (<span key={u}>{i > 0 && ', '}<a className="muted" href={u} target="_blank" rel="noreferrer">{host(u)}</a></span>))}
+              </span>
+            )}
+            {!hasInsights && <p>{settings.web_search ? 'Not researched yet. Nudgr can search the web and read their site, then write what they sell, what is weak online and the angle for your pitch.' : 'None yet. They are written from the bio, niche and your timeline notes.'}</p>}
+            {!hasInsights && !!settings.web_search && <span className="muted tiny">Uses your credit. Takes about a minute.</span>}
+          </Fold>
 
-          <section className="stack">
-            <h2 style={{ marginBottom: 12 }}>Timeline</h2>
+          {open && can('add') && (
+            <Fold title="Message for this step" start="desk" note={<span className="muted small">{lead.stage}</span>}>
+              <StepMessage leadId={lead.id} stage={lead.stage} hasFirst={hasFirstDm} />
+            </Fold>
+          )}
+
+          <Fold title="Timeline" start="desk">
             <LogForm id={lead.id} />
-            <div style={{ height: 12 }} />
-            {(events ?? []).map((e) => (
-              <div className="line-row" key={e.id}>
-                <span className="muted small">{timeLabel(e.created_at, today, tz)}</span>
-                <div className="stack" style={{ gap: 2 }}>
-                  <span style={{ fontWeight: 500 }}>{e.title}</span>
-                  {e.detail && <span className="muted small" style={{ whiteSpace: 'pre-wrap' }}>{e.detail}</span>}
+            <div>
+              {(events ?? []).map((e) => (
+                <div className="line-row" key={e.id}>
+                  <span className="muted small">{timeLabel(e.created_at, today, tz)}</span>
+                  <div className="stack" style={{ gap: 2 }}>
+                    <span style={{ fontWeight: 500 }}>{e.title}</span>
+                    {e.detail && <span className="muted small" style={{ whiteSpace: 'pre-wrap' }}>{e.detail}</span>}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </section>
+              ))}
+            </div>
+          </Fold>
         </div>
 
-        <aside className="stack g32" style={{ flex: '1 1 300px', minWidth: 0 }}>
+        <aside className="stack lead-side" style={{ flex: '1 1 300px', minWidth: 0 }}>
           <section className="card stack g12" aria-label="Next contact">
             <div className="stack g4">
               <span className="label">Next contact</span>
@@ -140,9 +156,9 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             )}
           </section>
 
+          <div className="stack accs">
           {can('demo') && (
-            <section className="stack g12">
-              <h2>Demo</h2>
+            <Fold title="Demo" start="desk">
               <SaveForm id={lead.id}>
                 <label className="stack g4"><span className="label">Demo link</span><input className="field" name="demo_url" inputMode="url" defaultValue={lead.demo_url ?? ''} /></label>
                 <div className="two">
@@ -150,11 +166,10 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                   <label className="stack g4"><span className="label">Hours spent</span><input className="field num" name="demo_hours" type="number" min="0" step="0.5" defaultValue={lead.demo_hours ?? ''} /></label>
                 </div>
               </SaveForm>
-            </section>
+            </Fold>
           )}
 
-          <section className="stack g12" style={{ paddingTop: 32, borderTop: '1px solid var(--line)' }}>
-            <h2>Profile</h2>
+          <Fold title="Profile" start="desk">
             {shot.data?.signedUrl && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={shot.data.signedUrl} alt={`Screenshot of ${lead.name}'s profile, taken ${shortDate(lead.created_at)}`} style={{ width: 120, borderRadius: 12, border: '1px solid var(--field)' }} />
@@ -166,17 +181,17 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               <label className="stack g4"><span className="label">Website</span><input className="field" name="website" inputMode="url" defaultValue={lead.website ?? ''} /></label>
               <label className="stack g4"><span className="label">Niche</span><input className="field" name="niche" defaultValue={lead.niche ?? ''} /></label>
             </SaveForm>
-          </section>
+          </Fold>
 
           {lead.notes && (
-            <section className="stack g12" style={{ paddingTop: 32, borderTop: '1px solid var(--line)' }}>
-              <h2>Older notes</h2>
+            <Fold title="Older notes" start="closed">
               <span className="muted small">New notes go in the timeline.</span>
               <SaveForm id={lead.id} label="Save notes">
                 <textarea className="field" name="notes" rows={4} aria-label="Notes" defaultValue={lead.notes ?? ''} />
               </SaveForm>
-            </section>
+            </Fold>
           )}
+          </div>
         </aside>
       </div>
     </>

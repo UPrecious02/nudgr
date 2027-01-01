@@ -150,7 +150,7 @@ const MOVING = [
   { key: 'adha' as const, label: 'Sallah (Eid al-Adha)' },
 ];
 
-export function FollowUpSettings({ days, skipHolidays, requireApproval, webSearch, timezone, moving }: { days: number; skipHolidays: boolean; requireApproval: boolean; webSearch: boolean; timezone: string; moving: { ramadan?: string; fitr?: string; adha?: string } }) {
+export function FollowUpSettings({ days, skipHolidays, requireApproval, webSearch, timezone, moving, research }: { days: number; skipHolidays: boolean; requireApproval: boolean; webSearch: boolean; timezone: string; moving: { ramadan?: string; fitr?: string; adha?: string }; research: { used: number; cap: number } }) {
   const [value, setValue] = useState(days);
   const [, start] = useTransition();
   const [zone, setZone] = useState(timezone);
@@ -179,7 +179,7 @@ export function FollowUpSettings({ days, skipHolidays, requireApproval, webSearc
   const rows = [
     { key: 'skip_holidays' as const, on: skipHolidays, label: 'Wait out public holidays', note: 'A holiday inside the wait adds a day, and nobody comes due on a holiday.' },
     { key: 'require_approval' as const, on: requireApproval, label: 'Assistant emails wait for my approval', note: 'They see "Sending…" until you press Approve on the Overview.' },
-    { key: 'web_search' as const, on: webSearch, label: 'Search the web for business insights', note: 'Not available yet. Insights are written from the profile only.' },
+    { key: 'web_search' as const, on: webSearch, label: 'Research businesses on the web', note: 'Searches the web and reads their site when you add a prospect or press Research now. Uses your AI credit.' },
   ];
   return (
     <div className="stack">
@@ -200,9 +200,18 @@ export function FollowUpSettings({ days, skipHolidays, requireApproval, webSearc
             <span>{r.label}</span>
             <span className="muted small">{r.note}</span>
           </div>
-          <Switch on={r.on} label={r.label} disabled={r.key === 'web_search'} onChange={(v) => saveSettings({ [r.key]: v })} />
+          <Switch on={r.on} label={r.label} onChange={(v) => saveSettings({ [r.key]: v })} />
         </div>
       ))}
+      {webSearch && (
+        <div className="stack g12" style={{ padding: '20px 0', borderTop: '1px solid var(--line-soft)' }}>
+          <label className="stack" style={{ gap: 6 }}>
+            <span>Web searches allowed each month</span>
+            <span className="muted small">Used this month: {research.used} of {research.cap}. Each researched prospect uses up to 3. When the limit is reached, insights are written from the profile only until next month.</span>
+            <input className="field num" type="number" min={0} max={20000} step={50} defaultValue={research.cap} style={{ maxWidth: 160 }} onBlur={(e) => save({ research_cap: Number(e.target.value) })} />
+          </label>
+        </div>
+      )}
       <div className="stack g12" style={{ padding: '20px 0', borderTop: '1px solid var(--line-soft)' }}>
         <label className="stack" style={{ gap: 6 }}>
           <span>Company time zone</span>

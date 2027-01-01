@@ -31,6 +31,10 @@ export type Settings = {
   /** Both missing until supabase/step5.sql has been run. */
   timezone?: string | null;
   moving?: unknown;
+  /** These three are missing until supabase/step6.sql has been run. */
+  research_cap?: number | null;
+  research_used?: number | null;
+  research_month?: string | null;
 };
 
 /** The signed-in person, their company and what they are allowed to do. One lookup per request. */

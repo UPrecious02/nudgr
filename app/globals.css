@@ -50,6 +50,26 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .shell { position: relative; z-index: 1; display: flex; min-height: 100dvh; }
 .side { position: sticky; top: 0; height: 100dvh; width: 232px; flex: none; padding: 22px 14px; display: flex; flex-direction: column; gap: 2px; background: rgba(22, 22, 22, 0.94); border-right: 1px solid var(--line); }
 .wordmark { font-family: var(--head); font-size: 22px; font-weight: 700; letter-spacing: -0.045em; text-decoration: none; }
+.tiny { font-size: 12px; line-height: 1.45; }
+/* sections that open and close: a title row, then a body that slides on an iOS curve and leaves faster than it arrives */
+.accs { gap: 0; border-bottom: 1px solid var(--line); }
+.acc { border-top: 1px solid var(--line); }
+.acc-top { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+.acc-head { flex: 1; min-width: 0; min-height: 56px; padding: 0; display: flex; align-items: center; gap: 10px; border: 0; background: transparent; color: var(--text); cursor: pointer; text-align: left; }
+.acc-head svg { flex: none; color: var(--muted); transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1); }
+.acc-note { flex: none; max-width: 60%; }
+.acc-body { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 240ms cubic-bezier(0.32, 0.72, 0, 1), opacity 160ms ease, visibility 0s linear 240ms; }
+.acc-body > div { overflow: hidden; min-height: 0; }
+.acc-in { padding: 4px 0 24px; }
+.acc[data-open='true'] .acc-body, .acc[data-open='desk'] .acc-body { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: grid-template-rows 320ms cubic-bezier(0.32, 0.72, 0, 1), opacity 220ms ease, visibility 0s; }
+.acc[data-open='true'] .acc-head svg, .acc[data-open='desk'] .acc-head svg { transform: rotate(180deg); }
+.lead-side { gap: 24px; }
+/* a labelled on/off row */
+.switch-row { width: 100%; min-height: 56px; padding: 10px 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.sw { flex: none; width: 52px; height: 30px; padding: 3px; border-radius: 15px; background: var(--field); transition: background-color 200ms ease; }
+.sw i { display: block; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1); }
+.sw[data-on='true'] { background: var(--accent); }
+.sw[data-on='true'] i { transform: translateX(22px); }
 .topbar { display: none; }
 /* the bell and its dropdown. Wide screens: the bell is at the far top right and the list hangs under it. Phones: see the phone block. */
 .mainbar { position: relative; z-index: 4; display: flex; align-items: center; gap: 16px; min-height: 40px; margin: -12px 0 -16px; }
@@ -253,6 +273,10 @@ textarea.field { resize: vertical; line-height: 1.5; }
   .more-links a[aria-current='page'] { color: var(--text); font-weight: 600; }
   /* phones: the dropdown spans the page text and stops at about half the screen; everything under the logo bar blurs a little so the list has the focus */
   .mainbar { display: none; }
+  /* on phones a "desk" section starts closed, so the lead page opens short */
+  .acc[data-open='desk'] .acc-body { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
+  .acc[data-open='desk'] .acc-head svg { transform: none; }
+  .acc-head h2 { font-size: 17px; }
   /* Overview on phones: each pipeline stage sits on its own ruled row */
   .pipe { gap: 0; }
   .pipe > .row { padding-bottom: 10px; }
@@ -318,7 +342,7 @@ textarea.field { resize: vertical; line-height: 1.5; }
 
 @media (prefers-reduced-motion: reduce) {
   .glow i, .rise, .bar i, .shot .scan, .skeleton { animation: none; }
-  .more, .more-back, .more-panel, .notes-layer, .notes, .notes-back, .bell, .person-body, .person-head svg, .col-body, .col-head svg { transition: none; }
+  .more, .more-back, .more-panel, .notes-layer, .notes, .notes-back, .bell, .acc-body, .acc-head svg, .sw, .sw i, .person-body, .person-head svg, .col-body, .col-head svg { transition: none; }
 }
 
 /* emails: approval cards, "Sending…" dots, the composer sheet */

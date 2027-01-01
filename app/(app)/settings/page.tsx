@@ -42,7 +42,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       </nav>
 
       {tab === 'mailbox' && <MailboxForm mail={mail} keyReady={hasMailKey()} defaultName={member.name ?? ''} />}
-      {tab === 'followups' && <FollowUpSettings days={settings.followup_days} skipHolidays={settings.skip_holidays} requireApproval={settings.require_approval} webSearch={settings.web_search} timezone={tz} moving={readMoving(settings.moving)} />}
+      {tab === 'followups' && <FollowUpSettings days={settings.followup_days} skipHolidays={settings.skip_holidays} requireApproval={settings.require_approval} webSearch={settings.web_search} timezone={tz} moving={readMoving(settings.moving)} research={{ used: settings.research_month === new Date().toISOString().slice(0, 7) ? (settings.research_used ?? 0) : 0, cap: settings.research_cap ?? 1500 }} />}
       {tab === 'templates' && <TemplatesEditor templates={templates} />}
       {tab === 'dm' && <DmWriterForm dm={readDm(settings.dm, member.name ?? '')} approaches={APPROACHES.map((a) => ({ name: a.name, when: a.when }))} />}
       {tab === 'import' && <TikTokImport />}
