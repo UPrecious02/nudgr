@@ -89,7 +89,8 @@ export function AddProspect({ companyId }: { companyId: string }) {
       setUnsure(data.unsure ?? []);
       setInsights(data.insights ?? null);
     } catch (err) {
-      setNote(`${err instanceof Error ? err.message : 'The screenshot could not be read.'} Fill in the fields by hand.`);
+      const why = err instanceof Error ? err.message : 'The screenshot could not be read.';
+      setNote(why.includes('by hand') ? why : `${why} Fill in the fields by hand.`);
     }
     setStep('check');
   }
