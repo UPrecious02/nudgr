@@ -53,7 +53,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
 
   return (
     <>
-      <header className="stack g16 lead-head">
+      <header className="stack g16 lead-top">
         {/* wide screens: a text link above the name. Phones: an arrow on the same row as the name. */}
         <Link href="/today" className="muted small back" aria-label="Back to Today" style={{ textDecoration: 'none', alignSelf: 'flex-start' }}>
           <svg className="only-phone" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>

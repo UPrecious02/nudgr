@@ -78,7 +78,7 @@ export function PeopleList({ people }: { people: TeamPerson[] }) {
     const fresh = ids.find((id) => !known.current.includes(id));
     known.current = ids;
     if (fresh) setOpen(fresh);
-    else if (open && !ids.includes(open)) setOpen(ids[0] ?? null);
+    else if (open && !ids.includes(open)) setOpen(null);
   }, [members, open]);
 
   return (
@@ -97,7 +97,7 @@ export function PeopleList({ people }: { people: TeamPerson[] }) {
         if (p.owner) return <div key={p.id} className="person"><div className="person-head">{head}</div></div>;
         return (
           <div key={p.id} className="person" data-open={isOpen}>
-            <button className="person-head" aria-expanded={isOpen} onClick={() => setOpen(p.id)}>
+            <button className="person-head" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : p.id)}>
               {head}
               <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
             </button>

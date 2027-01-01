@@ -11,6 +11,11 @@ export function StageBar({ id, stage }: { id: string; stage: string }) {
   const index = STAGES.indexOf(current as (typeof STAGES)[number]);
   return (
     <div className="stack g4">
+      {/* phones have no room for a label under each step, so the stage is named above the bar */}
+      <div className="steps-head">
+        <b>{current}</b>
+        <span className="muted small">Step {index + 1} of 7</span>
+      </div>
       <div className="steps" role="group" aria-label="Stage">
         {STAGES.map((s, i) => (
           <button
@@ -35,7 +40,7 @@ export function StageBar({ id, stage }: { id: string; stage: string }) {
         ))}
       </div>
       <span className="muted small">
-        {current}, step {index + 1} of 7. Tap a step to move them.
+        <span className="only-desk">{current}, step {index + 1} of 7. </span>Tap a step to move them.
       </span>
     </div>
   );

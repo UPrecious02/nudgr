@@ -23,7 +23,7 @@ export default async function Team() {
       <section className="stack g8">
         <div className="stack g4">
           <h2>People</h2>
-          {people.some((p) => p.role !== 'owner') && <span className="muted small">Tap a person to change what they can do.</span>}
+          {people.some((p) => p.role !== 'owner') && <span className="muted small">Tap a person to open or close what they can do.</span>}
         </div>
         <PeopleList
           people={people.map((p) => ({
