@@ -275,7 +275,7 @@ export function Landing({ photo }: { photo: boolean }) {
             <p className="rv" style={d(230)}>Those 200 dots further up are mine. Most people never opened the message, and I couldn&apos;t tell who was due a follow-up. So I built Nudgr for my own outreach, and I use it every day.</p>
             <div className="links rv" style={d(290)}>
               <a href="https://precioustriumph.com">
-                See my work at precioustriumph.com
+                See my work here
                 <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17L17 7M9 7h8v8" /></svg>
               </a>
               <a href="https://www.linkedin.com/in/precious-triumph">LinkedIn</a>
