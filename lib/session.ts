@@ -50,13 +50,27 @@ export const getCtx = cache(async () => {
   let { data: member } = await find();
   if (!member) {
     // No company visible: the account may be paused, or this may be the admin login (see supabase/step3.sql).
-    const { data: state } = await supabase.rpc('account_state');
+    const { data: state, error: stateError } = await supabase.rpc('account_state');
     if (state === 'paused') redirect('/paused');
     if (state === 'admin') redirect('/admin');
     const meta = (claims.user_metadata ?? {}) as { company?: string; name?: string };
-    const { error } = await supabase.rpc('bootstrap_account', { p_company: meta.company ?? '', p_name: meta.name ?? '' });
+    const { data: made, error } = await supabase.rpc('bootstrap_account', { p_company: meta.company ?? '', p_name: meta.name ?? '' });
     if (error) throw new Error(`Could not set up your account: ${error.message}`);
-    ({ data: member } = await find());
+    // Straight after the confirmation link the new record can take a moment to show up, so look a few times before giving up.
+    let findError: string | undefined;
+    for (let i = 0; i < 4 && !member; i++) {
+      if (i > 0) await new Promise((r) => setTimeout(r, 350));
+      const res = await find();
+      member = res.data;
+      findError = res.error?.message;
+    }
+    if (!member) {
+      // The admin login has no company. If the first check failed, ask again before treating this as an error.
+      const { data: again } = await supabase.rpc('account_state');
+      if (again === 'paused') redirect('/paused');
+      if (again === 'admin') redirect('/admin');
+      console.error('getCtx: no member after setup', { state, stateError: stateError?.message, made, again, findError });
+    }
   }
   if (!member) throw new Error('Your account has no company yet. Sign out and back in.');
 
