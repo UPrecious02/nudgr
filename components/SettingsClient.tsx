@@ -47,7 +47,7 @@ export function MailboxForm({ mail, keyReady, defaultName }: { mail: MailView; k
       <label className="stack g4">
         <span className="label">Mailbox password</span>
         <input ref={passRef} className="field" type="password" name="password" autoComplete="new-password" placeholder={mail ? 'Saved. Leave empty to keep it' : ''} required={!mail} />
-        <span className="muted small">Stored encrypted. It is never shown again, not even to you.</span>
+        <span className="muted small">Stored encrypted.</span>
       </label>
       <label className="stack g4"><span className="label">Name people see</span><input className="field" name="from_name" defaultValue={mail?.from_name ?? defaultName} /></label>
       <label className="stack g4">
@@ -264,7 +264,7 @@ export function DmWriterForm({ dm, approaches }: { dm: DmView; approaches: { nam
     <div className="stack" style={{ gap: 28 }} onChange={() => note && setNote(null)}>
       <div className="stack" style={{ gap: 6 }}>
         <h2>How Nudgr writes your DMs</h2>
-        <p className="muted small" style={{ lineHeight: 1.5 }}>It reads the profile, picks the approach and the length that fit that person, and writes one DM in your voice. You send it yourself.</p>
+        <p className="muted small" style={{ lineHeight: 1.5 }}>Writes one DM in your voice from the prospect&apos;s profile. You send it yourself.</p>
       </div>
 
       <div className="row wrap" style={{ gap: 14, alignItems: 'flex-start' }}>
@@ -291,7 +291,7 @@ export function DmWriterForm({ dm, approaches }: { dm: DmView; approaches: { nam
       <div className="stack" style={{ gap: 10 }}>
         <div className="stack g4">
           <h3 className="head" style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>DMs that got replies</h3>
-          <span className="muted small" style={{ lineHeight: 1.45 }}>Nudgr learns your voice from these and from every lead that replies. It never copies them. Say who each one was for, so it learns how you get from a profile to a message.</span>
+          <span className="muted small" style={{ lineHeight: 1.45 }}>Nudgr learns your voice from these.</span>
         </div>
         {examples.map((x, i) => (
           <div key={i} className="row between g12" style={{ alignItems: 'flex-start', padding: '14px 16px', borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--line)' }}>

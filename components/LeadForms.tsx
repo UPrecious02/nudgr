@@ -35,7 +35,7 @@ export function StageBar({ id, stage }: { id: string; stage: string }) {
         ))}
       </div>
       <span className="muted small">
-        {current}, step {index + 1} of 7. Tap a step to move them. Every move is logged in the timeline.
+        {current}, step {index + 1} of 7. Tap a step to move them.
       </span>
     </div>
   );
@@ -120,7 +120,7 @@ export function LogForm({ id }: { id: string }) {
         {error && <span className="warn small" role="alert">{error}</span>}
         {moved && !error && <span className="ok small" role="status">{moved}</span>}
       </div>
-      <span className="muted small">Notes here are what the AI reads. Logging a DM also moves the next contact date.</span>
+      <span className="muted small">Logging a DM also moves the next contact date.</span>
     </form>
   );
 }

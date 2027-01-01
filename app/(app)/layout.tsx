@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import Link from 'next/link';
 import { getCtx } from '@/lib/session';
 import { todayISO } from '@/lib/followup';
 import { Nav } from '@/components/Nav';
@@ -16,6 +17,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="shell">
+      {/* phones have no sidebar, so the logo sits in a slim bar at the top */}
+      <header className="topbar">
+        <Link href="/overview" className="wordmark" aria-label="Nudgr, go to Overview">nudgr<i aria-hidden="true" /></Link>
+      </header>
       <Suspense>
         <Nav
           company={company.name}

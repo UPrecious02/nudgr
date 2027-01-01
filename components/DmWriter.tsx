@@ -145,7 +145,6 @@ export function DmWriter({ leadId, who, link, profile, hold = false, pending = f
       <label className="stack" style={{ gap: 6 }}>
         <span className="label">Anything you noticed that the screenshot can&apos;t show? Optional</span>
         <input className="field" value={noticed} onChange={(e) => setNoticed(e.target.value)} placeholder="e.g. his client transformation videos" />
-        <span className="muted small">Add it and press Try another. The DM is written around it.</span>
       </label>
 
       <div className="row wrap" style={{ gap: 10 }}>

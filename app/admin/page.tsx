@@ -63,7 +63,7 @@ export default async function Admin() {
       <main className="adm-main">
         <div className="stack" style={{ gap: 6 }}>
           <h1>Accounts</h1>
-          <p className="muted">Every company on Nudgr. Only this login can open the page.</p>
+          <p className="muted">Every company on Nudgr.</p>
         </div>
         {error ? <p className="notice">The accounts could not be loaded: {error.message}</p> : <AdminAccounts accounts={accounts} />}
       </main>

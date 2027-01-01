@@ -98,7 +98,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           </section>
         </div>
 
-        <aside className="stack g24" style={{ flex: '1 1 300px', minWidth: 0 }}>
+        <aside className="stack g32" style={{ flex: '1 1 300px', minWidth: 0 }}>
           <section className="card stack g12" aria-label="Next contact">
             <div className="stack g4">
               <span className="label">Next contact</span>
@@ -151,7 +151,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             </section>
           )}
 
-          <section className="stack g12" style={{ paddingTop: 24, borderTop: '1px solid var(--line)' }}>
+          <section className="stack g12" style={{ paddingTop: 32, borderTop: '1px solid var(--line)' }}>
             <h2>Profile</h2>
             {shot.data?.signedUrl && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -167,7 +167,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           </section>
 
           {lead.notes && (
-            <section className="stack g12" style={{ paddingTop: 24, borderTop: '1px solid var(--line)' }}>
+            <section className="stack g12" style={{ paddingTop: 32, borderTop: '1px solid var(--line)' }}>
               <h2>Older notes</h2>
               <span className="muted small">New notes go in the timeline.</span>
               <SaveForm id={lead.id} label="Save notes">

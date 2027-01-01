@@ -28,7 +28,7 @@ export default async function Pipeline() {
       <header className="stack g4">
         <h1>Pipeline</h1>
         <p className="muted">
-          {total} {total === 1 ? 'lead' : 'leads'} across 7 stages. Press the arrow on a card to move it forward.
+          {total} {total === 1 ? 'lead' : 'leads'} across 7 stages.
         </p>
       </header>
 
