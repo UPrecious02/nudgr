@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/client';
 import { detectPlatform, profileKey } from '@/lib/constants';
 import { DmWriter } from '@/components/DmWriter';
 import { addLead, checkDuplicate, type Duplicate } from '@/app/(app)/actions';
@@ -121,6 +120,7 @@ export function AddProspect({ companyId, web }: { companyId: string; web: boolea
     let path: string | null = null;
     if (shot) {
       path = `${companyId}/${crypto.randomUUID()}.jpg`;
+      const { createClient } = await import('@/lib/supabase/client');
       const { error } = await createClient().storage.from('screenshots').upload(path, shot.blob, { contentType: 'image/jpeg' });
       if (error) {
         setBusy(false);

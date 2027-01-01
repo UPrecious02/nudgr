@@ -1,3 +1,6 @@
+/* Accented letters outside basic Latin (Yoruba and Igbo names, the naira sign) load only on pages that use them. */
+@font-face { font-family: 'Inter Ext'; font-style: normal; font-weight: 100 900; font-display: swap; src: url(./fonts/inter-latin-ext-wght-normal.woff2) format('woff2'); unicode-range: U+100-24F, U+1E00-1EFF, U+20A0-20BF; }
+@font-face { font-family: 'Manrope Ext'; font-style: normal; font-weight: 200 800; font-display: swap; src: url(./fonts/manrope-latin-ext-wght-normal.woff2) format('woff2'); unicode-range: U+100-24F, U+1E00-1EFF, U+20A0-20BF; }
 :root {
   --bg: #101010;
   --surface: #1d1d1d;
@@ -14,11 +17,12 @@
   --ok: #6fb08f;
   --warn: #c18b42;
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
-  --head: 'Manrope', system-ui, sans-serif;
+  --head: var(--font-manrope), 'Manrope Ext', system-ui, sans-serif;
+  --body: var(--font-inter), 'Inter Ext', system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); }
-body { font-family: 'Inter', system-ui, sans-serif; font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+body { font-family: var(--body); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
 h1, h2, h3, button, .head { font-family: var(--head); }
 h1 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
 h1.big { font-size: 32px; }
@@ -197,7 +201,7 @@ textarea.field { resize: vertical; line-height: 1.5; }
 .col-title { margin: 0; }
 .col-head { width: 100%; display: flex; align-items: center; gap: 8px; padding: 0 2px 8px; border: 0; border-bottom: 2px solid; background: transparent; font-family: var(--head); font-size: 14px; font-weight: 600; text-align: left; pointer-events: none; }
 .col-head i, .col-head svg { display: none; }
-.col-head .num { margin-left: auto; font-family: 'Inter', system-ui, sans-serif; font-weight: 400; }
+.col-head .num { margin-left: auto; font-family: var(--body); font-weight: 400; }
 .col-body > div { display: flex; flex-direction: column; gap: 8px; }
 .kcard { padding: 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; transition: border-color 120ms ease, transform 160ms var(--ease); }
 .kcard a { font-family: var(--head); font-size: 14px; font-weight: 600; text-decoration: none; }
@@ -226,6 +230,52 @@ textarea.field { resize: vertical; line-height: 1.5; }
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 
 /* login */
+/* the crash screen and the 404: full screens with no menu, since they can show before the menu is able to load */
+.fault { position: relative; z-index: 1; min-height: 100dvh; display: flex; flex-direction: column; padding: 28px 40px 56px; }
+.fault main { width: 100%; max-width: 440px; margin: auto; padding: 32px 0; display: flex; flex-direction: column; gap: 28px; }
+.fault h1 { margin: 0; font-size: 32px; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+.fault p { margin: 0; font-size: 16px; font-weight: 300; line-height: 1.55; color: var(--soft, #D6D2CB); }
+.beat { stroke-dasharray: 100; animation: beat 2.6s linear infinite; }
+.beat-dot { animation: tw 2.6s ease-in-out infinite; }
+@keyframes beat { 0% { stroke-dashoffset: 100; opacity: 1; } 55% { stroke-dashoffset: 0; opacity: 1; } 80% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes tw { 50% { opacity: 0.35; } }
+.fault-more { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.fault-toggle { width: 100%; min-height: 52px; padding: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 0; background: transparent; color: var(--muted); font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+.fault-toggle svg { flex: none; transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1); }
+.fault-more[data-open='true'] .fault-toggle svg { transform: rotate(180deg); }
+.fault-more dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 20px; font-size: 14px; line-height: 1.45; }
+.fault-more dt { color: var(--muted); }
+.fault-more dd { margin: 0; overflow-wrap: anywhere; }
+.lost main { max-width: 560px; align-items: center; gap: 40px; text-align: center; }
+.lost h1 { font-size: 36px; }
+.lost p { max-width: 44ch; }
+.lost-code { font-size: 13px; font-weight: 500; letter-spacing: 0.04em; color: var(--muted); }
+.lost-go { width: 100%; max-width: 320px; }
+.lost-art { display: block; width: 100%; max-width: 494px; height: auto; overflow: visible; touch-action: pan-y; }
+.lost-art circle[data-d] { transition: transform 420ms cubic-bezier(0.23, 1, 0.32, 1); }
+.lost-art .tw { animation: tw 2.6s ease-in-out infinite; }
+.lost-art .trail { animation: tw 1.8s ease-in-out infinite; }
+.lost-art .away { animation: away 5.2s cubic-bezier(0.45, 0, 0.25, 1) infinite alternate; transform-box: fill-box; transform-origin: center; }
+.lost-art .ring { animation: ring 2.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes away { from { transform: translate(-10px, 12px); } to { transform: translate(12px, -14px); } }
+@keyframes ring { from { transform: scale(1); opacity: 0.9; } to { transform: scale(2.6); opacity: 0; } }
+@media (max-width: 820px) {
+  .fault { padding: 20px 20px 40px; }
+  .fault .wordmark { font-size: 20px; }
+  .fault main { max-width: 380px; margin: auto 0; }
+  .fault h1 { font-size: 26px; }
+  .fault p { font-size: 14px; }
+  .fault-toggle, .fault-more dl { font-size: 13px; }
+  .lost main { align-items: flex-start; gap: 32px; text-align: left; }
+  .lost-code { font-size: 12px; }
+  .lost-go { max-width: none; }
+  .lost-art { max-width: 323px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .beat, .beat-dot, .lost-art .tw, .lost-art .trail, .lost-art .away, .lost-art .ring { animation: none; }
+  .beat { stroke-dashoffset: 0; }
+}
+
 .auth { position: relative; z-index: 1; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; padding: 28px 24px 40px; }
 .auth main { width: 100%; max-width: 380px; margin: auto 0; padding: 32px 0; display: flex; flex-direction: column; gap: 28px; }
 

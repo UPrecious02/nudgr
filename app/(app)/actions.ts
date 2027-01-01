@@ -1,5 +1,6 @@
 'use server';
 
+import { createClient } from '@/lib/supabase/server';
 import { REMEMBER_COOKIE, SEEN_COOKIE } from '@/lib/remember';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -248,7 +249,8 @@ export async function markWelcomed(): Promise<void> {
 }
 
 export async function signOut() {
-  const { supabase } = await getCtx();
+  // Not through getCtx: signing out must still work when loading the account is the thing that failed.
+  const supabase = await createClient();
   await supabase.auth.signOut();
   const jar = await cookies();
   jar.delete(REMEMBER_COOKIE);

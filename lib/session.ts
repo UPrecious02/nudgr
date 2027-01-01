@@ -46,8 +46,16 @@ export const getCtx = cache(async () => {
   if (!claims?.sub) redirect('/login');
   const userId = claims.sub;
 
-  const find = () => supabase.from('members').select('*').eq('user_id', userId).maybeSingle();
-  let { data: member } = await find();
+  // The person, their company and its settings in a single request.
+  type Joined = Member & { company?: { id: string; name: string; settings?: unknown } | null };
+  const first = await supabase.from('members').select('*, company:companies(id, name, settings(*))').eq('user_id', userId).maybeSingle();
+  let joined = first.data as Joined | null;
+  let member: Member | null = joined;
+  if (first.error) {
+    // Fall back to the plain lookup if the combined one is refused.
+    joined = null;
+    member = (await supabase.from('members').select('*').eq('user_id', userId).maybeSingle()).data;
+  }
   if (!member) {
     // No company visible: the account may be paused, or this may be the admin login (see supabase/step3.sql).
     const { data: state, error: stateError } = await supabase.rpc('account_state');
@@ -56,12 +64,19 @@ export const getCtx = cache(async () => {
     const meta = (claims.user_metadata ?? {}) as { company?: string; name?: string };
     const { data: made, error } = await supabase.rpc('bootstrap_account', { p_company: meta.company ?? '', p_name: meta.name ?? '' });
     if (error) throw new Error(`Could not set up your account: ${error.message}`);
-    // Straight after the confirmation link the new record can take a moment to show up, so look a few times before giving up.
+    // Next.js answers a repeated, identical read within one page load from its own copy, so asking "find()" again
+    // would return the empty answer from before the account was set up. Each look here is a new, distinct request.
     let findError: string | undefined;
-    for (let i = 0; i < 4 && !member; i++) {
-      if (i > 0) await new Promise((r) => setTimeout(r, 350));
-      const res = await find();
-      member = res.data;
+    for (let i = 0; i < 3 && !member; i++) {
+      if (i > 0) await new Promise((r) => setTimeout(r, 300));
+      const res = await supabase
+        .from('members')
+        .select('*')
+        .eq('user_id', userId)
+        .limit(2 + i)
+        .abortSignal(new AbortController().signal)
+        .maybeSingle();
+      member = res.data as Member | null;
       findError = res.error?.message;
     }
     if (!member) {
@@ -74,12 +89,21 @@ export const getCtx = cache(async () => {
   }
   if (!member) throw new Error('Your account has no company yet. Sign out and back in.');
 
-  const [{ data: settings }, { data: company }] = await Promise.all([
-    supabase.from('settings').select('*').eq('company_id', member.company_id).single(),
-    supabase.from('companies').select('id, name').eq('id', member.company_id).single(),
-  ]);
+  let settings: unknown = joined?.company?.settings ?? null;
+  let company: unknown = joined?.company ? { id: joined.company.id, name: joined.company.name } : null;
+  if (Array.isArray(settings)) settings = settings[0] ?? null;
+  if (!settings || !company) {
+    // The combined lookup did not return them (or this is a brand-new account): ask for the two directly.
+    const [s, c] = await Promise.all([
+      supabase.from('settings').select('*').eq('company_id', member.company_id).single(),
+      supabase.from('companies').select('id, name').eq('id', member.company_id).single(),
+    ]);
+    settings = s.data;
+    company = c.data;
+  }
 
-  const m = member as Member;
+  const m = { ...(member as Member & { company?: unknown }) } as Member & { company?: unknown };
+  delete m.company; // only the person's own fields travel further
   const can = (p: Perm) => m.role === 'owner' || m.perms?.[p] === true;
   return {
     supabase,

@@ -5,7 +5,6 @@ import { AWAY_HOURS, REMEMBER_DAYS } from '@/lib/remember';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { createClient } from '@/lib/supabase/client';
 
 type Msg = { text: string; ok?: boolean } | null;
 
@@ -40,6 +39,7 @@ export default function Login() {
     const address = email.trim();
     setBusy(true);
     setMsg(null);
+    const { createClient } = await import('@/lib/supabase/client');
     const supabase = createClient();
     if (up) {
       const { data, error } = await supabase.auth.signUp({
@@ -80,6 +80,7 @@ export default function Login() {
   async function resend() {
     if (!sentTo) return;
     setResent('busy');
+    const { createClient } = await import('@/lib/supabase/client');
     const { error } = await createClient().auth.resend({ type: 'signup', email: sentTo, options: { emailRedirectTo: redirectTo() } });
     setResent(error ? error.message : 'done');
   }
