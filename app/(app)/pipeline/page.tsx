@@ -1,8 +1,7 @@
-import Link from 'next/link';
 import { getCtx } from '@/lib/session';
 import { todayISO, dueLabel } from '@/lib/followup';
 import { STAGES, STAGE_COLOR, nextStep, type Stage } from '@/lib/constants';
-import { MoveButton } from '@/components/DoneButton';
+import { PipelineBoard } from '@/components/PipelineBoard';
 
 const PER_COLUMN = 12;
 
@@ -28,43 +27,22 @@ export default async function Pipeline() {
       <header className="stack g4">
         <h1>Pipeline</h1>
         <p className="muted">
-          {total} {total === 1 ? 'lead' : 'leads'} across 7 stages.
+          {total} {total === 1 ? 'lead' : 'leads'} across 7 stages.<span className="only-phone"> Tap a stage to open it.</span>
         </p>
       </header>
 
-      <div className="board">
-        {columns.map(({ stage, leads, count }, i) => (
-          <section className="col" key={stage} aria-label={stage}>
-            <div className="col-head" style={{ borderColor: STAGE_COLOR[stage as Stage] }}>
-              <h2 style={{ fontSize: 14 }}>{stage}</h2>
-              <span className="muted small num" style={{ marginLeft: 'auto' }}>{count}</span>
-            </div>
-            {leads.map((l) => {
-              const d = dueLabel(l.next_contact, today);
-              return (
-                <div className="kcard" key={l.id}>
-                  <Link href={`/leads/${l.id}`}>{l.name}</Link>
-                  <span className="muted" style={{ fontSize: 12 }}>
-                    {l.platform}
-                    {l.niche ? ` · ${l.niche}` : ''}
-                  </span>
-                  <span className="small">{nextStep(l)}</span>
-                  <div className="row between g8" style={{ marginTop: 2, minHeight: 32 }}>
-                    <span className={d.late ? 'warn' : 'muted'} style={{ fontSize: 12 }}>{i < 5 ? d.text : ''}</span>
-                    {i < 5 && <MoveButton id={l.id} name={l.name} to={STAGES[i + 1]} />}
-                  </div>
-                </div>
-              );
-            })}
-            {count > leads.length && (
-              <Link href={`/today?stage=${encodeURIComponent(stage)}`} className="muted small" style={{ padding: '10px 2px' }}>
-                {count - leads.length} more in the list
-              </Link>
-            )}
-            {count === 0 && <p className="empty small" style={{ padding: '16px 12px' }}>{stage === 'Client' ? 'Your next client starts here.' : 'Nothing happening yet.'}</p>}
-          </section>
-        ))}
-      </div>
+      <PipelineBoard
+        columns={columns.map(({ stage, leads, count }, i) => ({
+          stage,
+          color: STAGE_COLOR[stage as Stage],
+          count,
+          next: i < 5 ? STAGES[i + 1] : null,
+          leads: leads.map((l) => {
+            const d = dueLabel(l.next_contact, today);
+            return { id: l.id, name: l.name, meta: `${l.platform}${l.niche ? ` · ${l.niche}` : ''}`, step: nextStep(l), due: d.text, late: d.late };
+          }),
+        }))}
+      />
     </>
   );
 }

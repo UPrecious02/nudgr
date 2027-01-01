@@ -44,6 +44,7 @@ export function MoveButton({ id, name, to }: { id: string; name: string; to: str
   const [pending, start] = useTransition();
   return (
     <button className="btn move" aria-label={`Move ${name} to ${to}`} disabled={pending} onClick={() => start(async () => void (await setStage(id, to)))}>
+      <span className="move-to">{to}</span>
       <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M5 12h14M13 6l6 6-6 6" />
       </svg>

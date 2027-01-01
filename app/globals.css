@@ -123,9 +123,18 @@ textarea.field { resize: vertical; line-height: 1.5; }
 /* board */
 .board { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 16px; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .col { flex: 0 0 240px; scroll-snap-align: start; display: flex; flex-direction: column; gap: 8px; }
-.col-head { display: flex; align-items: center; gap: 8px; padding: 0 2px 8px; border-bottom: 2px solid; }
+.col-title { margin: 0; }
+.col-head { width: 100%; display: flex; align-items: center; gap: 8px; padding: 0 2px 8px; border: 0; border-bottom: 2px solid; background: transparent; font-family: var(--head); font-size: 14px; font-weight: 600; text-align: left; pointer-events: none; }
+.col-head i, .col-head svg { display: none; }
+.col-head .num { margin-left: auto; font-family: 'Inter', system-ui, sans-serif; font-weight: 400; }
+.col-body > div { display: flex; flex-direction: column; gap: 8px; }
 .kcard { padding: 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; transition: border-color 120ms ease, transform 160ms var(--ease); }
 .kcard a { font-family: var(--head); font-size: 14px; font-weight: 600; text-decoration: none; }
+.kmeta { font-size: 13px; }
+.kstep { font-size: 14px; }
+.kfoot { margin-top: 2px; min-height: 32px; }
+.kmore { padding: 10px 2px; }
+.move-to, .only-phone { display: none; }
 .move { width: 44px; height: 32px; padding: 0; border-radius: 8px; }
 
 /* switch */
@@ -163,7 +172,7 @@ textarea.field { resize: vertical; line-height: 1.5; }
   .shell { flex-direction: column; }
   .topbar { display: flex; align-items: center; padding: 14px 18px 0; }
   .topbar .wordmark { font-size: 18px; }
-  .main { padding: 16px 18px 110px; gap: 32px; font-size: 16px; }
+  .main { padding: 28px 18px 110px; gap: 32px; font-size: 16px; }
   /* iOS gives date fields a fixed width that spills out of their card */
   input[type='date'].field { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; }
   .line-row { grid-template-columns: 64px minmax(0, 1fr); gap: 12px; }
@@ -186,7 +195,28 @@ textarea.field { resize: vertical; line-height: 1.5; }
   .lead .check { grid-area: done; height: 48px; }
   .split { gap: 32px; }
   .steps .step { font-size: 0; min-height: 44px; }
-  .col { flex-basis: 78vw; }
+  /* Pipeline on a phone: the stages stack and open one at a time, so nothing scrolls sideways */
+  .only-phone { display: inline; }
+  .board { flex-direction: column; gap: 0; overflow: visible; padding-bottom: 0; border-bottom: 1px solid var(--line); }
+  .col { flex: none; gap: 0; border-top: 1px solid var(--line); }
+  .col-head { min-height: 56px; gap: 12px; padding: 0; border-bottom: 0; font-size: 16px; font-weight: 500; color: #c9c5be; cursor: pointer; pointer-events: auto; }
+  .col-head[aria-expanded='true'] { font-weight: 600; color: var(--text); }
+  .col-head i { display: block; flex: none; width: 8px; height: 8px; border-radius: 50%; }
+  .col-head svg { display: block; flex: none; color: var(--muted); transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1); }
+  .col-head[aria-expanded='true'] svg { transform: rotate(180deg); }
+  .col-body { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 320ms cubic-bezier(0.32, 0.72, 0, 1), opacity 220ms ease; }
+  .col[data-open='true'] .col-body { grid-template-rows: 1fr; opacity: 1; }
+  .col-body > div { overflow: hidden; min-height: 0; gap: 10px; }
+  .col[data-open='true'] .col-body > div { padding: 4px 0 20px; }
+  .col:not([data-open='true']) .col-body { visibility: hidden; }
+  .kcard { padding: 16px; border-radius: 14px; gap: 4px; }
+  .kcard a { font-size: 16px; }
+  .kmeta { font-size: 14px; }
+  .kstep { margin-top: 6px; font-size: 16px; }
+  .kfoot { margin-top: 8px; min-height: 44px; }
+  .kmore { min-height: 44px; display: flex; align-items: center; padding: 0; }
+  .move { width: auto; height: 44px; padding: 0 14px; border-radius: 10px; gap: 8px; }
+  .move-to { display: inline; }
   .btn.sticky { position: fixed; z-index: 4; left: 18px; right: 18px; bottom: calc(86px + env(safe-area-inset-bottom)); width: auto; }
 }
 
