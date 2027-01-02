@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { PERMS } from '@/lib/constants';
-import { inviteMember, removeMember, saveSettings, setPerm } from '@/app/(app)/actions';
+import { useRouter } from 'next/navigation';
+import { inviteMember, removeMember, resendInvite, saveSettings, setPerm } from '@/app/(app)/actions';
 
 export function Switch({ on, label, disabled, onChange }: { on: boolean; label: string; disabled?: boolean; onChange: (next: boolean) => Promise<{ ok: boolean }> }) {
   const [value, setValue] = useState(on);
@@ -31,9 +32,16 @@ export function Switch({ on, label, disabled, onChange }: { on: boolean; label: 
 }
 
 export function InviteForm() {
+  const router = useRouter();
   const ref = useRef<HTMLFormElement>(null);
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [pending, start] = useTransition();
+  // The note under the field is a passing confirmation: it clears itself, and as soon as the next address is typed.
+  useEffect(() => {
+    if (!msg?.ok) return;
+    const t = window.setTimeout(() => setMsg(null), 6000);
+    return () => window.clearTimeout(t);
+  }, [msg]);
   return (
     <form
       ref={ref}
@@ -45,7 +53,8 @@ export function InviteForm() {
             const res = await inviteMember(fd);
             if (res.ok) {
               ref.current?.reset();
-              setMsg({ ok: true, text: res.emailed ? `Invite emailed to ${email}. Tap their name below to set what they can do.` : `${email} is added, but the email did not go out. Ask them to create an account here with that address.` });
+              window.setTimeout(() => router.refresh(), 6000);
+              setMsg({ ok: true, text: res.emailed ? `${email} is added and the invite email is on its way. Tap their name below to set what they can do.` : `${email} is added. No mailbox is connected, so ask them to create an account here with that address.` });
             } else setMsg({ ok: false, text: res.error });
           } catch {
             setMsg({ ok: false, text: 'That took too long. Refresh the page to see if they were added before trying again.' });
@@ -55,7 +64,7 @@ export function InviteForm() {
     >
       <label className="label" htmlFor="invite-email">Invite by email</label>
       <div className="row wrap g8">
-        <input id="invite-email" name="email" type="email" className="field" placeholder="name@email.com" style={{ flex: '2 1 220px', width: 'auto' }} required />
+        <input id="invite-email" name="email" type="email" className="field" placeholder="name@email.com" onChange={() => msg && setMsg(null)} style={{ flex: '2 1 220px', width: 'auto' }} required />
         <input name="name" className="field" placeholder="First name" aria-label="First name" style={{ flex: '1 1 140px', width: 'auto' }} />
         <button className="btn primary" disabled={pending}>{pending ? 'Adding…' : 'Send invite'}</button>
       </div>
@@ -66,7 +75,7 @@ export function InviteForm() {
   );
 }
 
-export type TeamPerson = { id: string; label: string; email: string; owner: boolean; me: boolean; joined: boolean; allowed: number; perms: Record<string, boolean> };
+export type TeamPerson = { id: string; label: string; email: string; owner: boolean; me: boolean; joined: boolean; invite?: string | null; allowed: number; perms: Record<string, boolean> };
 
 /** The team as a list that opens one person at a time. The first teammate is open on load, and a new invite opens itself. */
 export function PeopleList({ people }: { people: TeamPerson[] }) {
@@ -89,7 +98,7 @@ export function PeopleList({ people }: { people: TeamPerson[] }) {
           <>
             <span className="stack grow" style={{ gap: 2, minWidth: 0 }}>
               <span className="who">{p.label}{p.me ? ' (you)' : ''}</span>
-              <span className="muted small" style={{ overflowWrap: 'anywhere' }}>{p.email}{!p.owner && !p.joined ? ' · Invited, not joined yet' : ''}</span>
+              <span className="muted small" style={{ overflowWrap: 'anywhere' }}>{p.email}{!p.owner && !p.joined ? (p.invite === 'failed' ? '' : p.invite === 'sending' ? ' · Sending the invite…' : ' · Invited, not joined yet') : ''}{p.invite === 'failed' && <span className="warn"> · The invite email did not go out</span>}</span>
             </span>
             <span className="muted small" style={{ flex: 'none' }}>{p.owner ? 'Owner. Full access' : `${p.allowed} of ${PERMS.length} allowed`}</span>
           </>
@@ -103,12 +112,48 @@ export function PeopleList({ people }: { people: TeamPerson[] }) {
             </button>
             <div className="person-body">
               <div>
+                {!p.joined && <InviteAgain id={p.id} failed={p.invite === 'failed'} sending={p.invite === 'sending'} />}
                 <MemberAccess id={p.id} name={p.label} perms={p.perms} />
               </div>
             </div>
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** For someone who has not joined yet: send the invite email again, and say so when the last one failed. */
+function InviteAgain({ id, failed, sending }: { id: string; failed: boolean; sending: boolean }) {
+  const router = useRouter();
+  const [note, setNote] = useState('');
+  const [pending, start] = useTransition();
+  // While an invite is going out, look again shortly so "Sending…" turns into the result without a reload.
+  useEffect(() => {
+    if (!sending) return;
+    const t = window.setTimeout(() => router.refresh(), 5000);
+    return () => window.clearTimeout(t);
+  }, [sending, router]);
+  return (
+    <div className="stack g8" style={{ padding: '4px 0 14px' }}>
+      {failed && <span className="warn small">The invite email did not go out. Check the address, then send it again.</span>}
+      <div className="row wrap g8">
+        <button
+          className="btn"
+          style={{ minHeight: 40, fontSize: 13 }}
+          disabled={pending || sending}
+          onClick={() =>
+            start(async () => {
+              const res = await resendInvite(id).catch(() => ({ ok: false as const, error: 'That did not work. Try again.' }));
+              setNote(res.ok ? 'Sending it again.' : res.error);
+              router.refresh();
+            })
+          }
+        >
+          {pending || sending ? 'Sending…' : 'Send the invite again'}
+        </button>
+        {note && <span className="muted small" role="status">{note}</span>}
+      </div>
     </div>
   );
 }

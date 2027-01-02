@@ -17,6 +17,8 @@ export type Member = {
   created_at: string;
   /** Missing until supabase/step5.sql has been run. */
   welcomed_at?: string | null;
+  invite_state?: string | null;
+  invite_error?: string | null;
 };
 
 export type Settings = {

@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { REMEMBER_COOKIE, SEEN_COOKIE } from '@/lib/remember';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
 import { getCtx } from '@/lib/session';
 import { followUpDate, todayISO, shortDate, safeTz } from '@/lib/followup';
 import { STAGES, SOURCES, detectPlatform, profileKey, PERMS } from '@/lib/constants';
@@ -174,40 +175,66 @@ export async function addProblem(leadId: string, form: FormData): Promise<Result
   return { ok: true };
 }
 
+/**
+ * Sends the invite email after the answer has gone back, then records on the person whether it went out.
+ * The Team screen reads that, so a failed email shows there with a way to send it again.
+ */
+async function sendInvite(ctx: Awaited<ReturnType<typeof getCtx>>, person: { id: string; email: string; name: string | null }): Promise<boolean> {
+  const { supabase, member, company, settings } = ctx;
+  // The invite goes out from Nudgr's own mailbox when it is set up, otherwise from the owner's connected mailbox.
+  const mail = readMail(settings.mail);
+  if (!hasSystemMail() && !mail) return false;
+  const h = await headers();
+  const host = h.get('x-forwarded-host') ?? h.get('host') ?? '';
+  const site = host ? `${host.startsWith('localhost') ? 'http' : 'https'}://${host}` : '';
+  const me = member.name || member.email;
+  const subject = `${me} invited you to ${company.name} on Nudgr`;
+  const text = `Hi${person.name ? ` ${person.name}` : ''},\n\n${me} invited you to ${company.name} on Nudgr, where we keep track of our leads and follow-ups.\n\nCreate your account here, using this email address (${person.email}):\n${site}/login?new=1\n\nOnce you are in, you will see the team's leads straight away.`;
+  // step8.sql adds these columns; before it has been run the updates fail quietly and nothing else changes.
+  await supabase.from('members').update({ invite_state: 'sending', invite_error: null }).eq('id', person.id);
+  after(async () => {
+    let state = 'sent';
+    let problem: string | null = null;
+    try {
+      const send = hasSystemMail()
+        ? sendSystemMail({ to: person.email, subject, text: `${text}\n\nNudgr`, replyTo: member.email })
+        : sendMail(supabase, mail!, { to: person.email, subject, text: withSignature(text, mail!.signature) });
+      const slow = new Promise<never>((_, no) => setTimeout(() => no(new Error('The mail server took too long to answer.')), 25_000));
+      await Promise.race([send, slow]);
+    } catch (err) {
+      state = 'failed';
+      problem = (err instanceof Error ? err.message : String(err)).slice(0, 300);
+      console.error('[Nudgr] invite email failed', { to: person.email, message: problem });
+    }
+    await supabase.from('members').update({ invite_state: state, invite_error: problem }).eq('id', person.id);
+  });
+  return true;
+}
+
 export async function inviteMember(form: FormData): Promise<Result<{ emailed: boolean }>> {
-  const { supabase, member, company, settings, can } = await getCtx();
+  const ctx = await getCtx();
+  const { supabase, member, can } = ctx;
   if (!can('team')) return fail('Only people with team access can invite.');
   const email = (clean(form.get('email'), 200) ?? '').toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail('Enter a full email address.');
   const name = clean(form.get('name'), 80);
-  const { error } = await supabase.from('members').insert({ company_id: member.company_id, email, name, perms: { add: true } });
+  const { data: row, error } = await supabase.from('members').insert({ company_id: member.company_id, email, name, perms: { add: true } }).select('id').single();
   if (error) return fail(error.code === '23505' ? 'That person is already on the team.' : error.message);
+  const emailed = await sendInvite(ctx, { id: row.id, email, name });
   revalidatePath('/team');
-
-  // The invite goes out from Nudgr's own mailbox when it is set up, otherwise from the owner's connected mailbox.
-  // Without either, the owner passes the address on themselves.
-  const mail = readMail(settings.mail);
-  let emailed = false;
-  if (hasSystemMail() || mail) {
-    const h = await headers();
-    const host = h.get('x-forwarded-host') ?? h.get('host') ?? '';
-    const site = host ? `${host.startsWith('localhost') ? 'http' : 'https'}://${host}` : '';
-    const me = member.name || member.email;
-    const subject = `${me} invited you to ${company.name} on Nudgr`;
-    const text = `Hi${name ? ` ${name}` : ''},\n\n${me} invited you to ${company.name} on Nudgr, where we keep track of our leads and follow-ups.\n\nCreate your account here, using this email address (${email}):\n${site}/login?new=1\n\nOnce you are in, you will see the team's leads straight away.`;
-    const send = hasSystemMail()
-      ? sendSystemMail({ to: email, subject, text: `${text}\n\nNudgr`, replyTo: member.email })
-      : sendMail(supabase, mail!, { to: email, subject, text: withSignature(text, mail!.signature) });
-    // A slow mail server must not leave the button spinning: the person is already added, so give up on the email after 12 seconds.
-    const slow = new Promise<'slow'>((done) => setTimeout(() => done('slow'), 12_000));
-    try {
-      emailed = (await Promise.race([send.then(() => 'sent' as const), slow])) === 'sent';
-    } catch {
-      emailed = false;
-    }
-    send.catch(() => {});
-  }
   return { ok: true, emailed };
+}
+
+/** Sends the invite email again to someone who has not joined yet. */
+export async function resendInvite(memberId: string): Promise<Result> {
+  const ctx = await getCtx();
+  if (!ctx.can('team')) return fail('Only people with team access can invite.');
+  const { data: row } = await ctx.supabase.from('members').select('id, email, name, user_id').eq('id', memberId).maybeSingle();
+  if (!row) return fail('That person was not found.');
+  if (row.user_id) return fail('They have already joined.');
+  const emailed = await sendInvite(ctx, { id: row.id, email: row.email, name: row.name });
+  revalidatePath('/team');
+  return emailed ? { ok: true } : fail('No mailbox is connected, so Nudgr cannot email them. Share the sign-up link yourself.');
 }
 
 export async function setPerm(memberId: string, perm: string, value: boolean): Promise<Result> {

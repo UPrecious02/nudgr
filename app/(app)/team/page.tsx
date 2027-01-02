@@ -33,6 +33,7 @@ export default async function Team() {
             owner: p.role === 'owner',
             me: p.id === me.id,
             joined: !!p.user_id,
+            invite: p.user_id ? null : (p.invite_state ?? null),
             allowed: PERMS.filter((x) => p.perms?.[x.id] === true).length,
             perms: p.perms ?? {},
           }))}
