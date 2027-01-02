@@ -68,6 +68,29 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .acc[data-open='true'] .acc-body, .acc[data-open='desk'] .acc-body { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: grid-template-rows 320ms cubic-bezier(0.32, 0.72, 0, 1), opacity 220ms ease, visibility 0s; }
 .acc[data-open='true'] .acc-head svg, .acc[data-open='desk'] .acc-head svg { transform: rotate(180deg); }
 .lead-side { gap: 24px; }
+/* lead page: their website, noted problems, DM or email, and how far the last email got */
+.site-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.problem { display: flex; gap: 10px; }
+.problem i { flex: none; width: 6px; height: 6px; margin-top: 9px; border-radius: 50%; background: var(--accent-text); }
+.problem p { margin: 0; }
+.seg { align-self: flex-start; display: inline-flex; padding: 3px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.seg button { min-height: 38px; padding: 0 16px; border-radius: 9px; border: 0; background: transparent; color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 160ms ease, color 160ms ease; }
+.seg button[aria-selected='true'] { background: var(--text); color: var(--bg); }
+.track { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.track-steps { display: grid; gap: 6px; }
+.track-steps div { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #6f6f6f; }
+.track-steps i { height: 4px; border-radius: 2px; background: var(--field); }
+.track-steps div[data-on='true'] { color: var(--text); }
+.track-steps div[data-on='true'] i { background: #6f6f6f; }
+.track-steps div[data-now='true'] i { background: var(--text); }
+/* add prospect: where the lead is from */
+.source { min-height: 40px; padding: 0 12px 0 14px; display: inline-flex; align-items: center; gap: 8px; border-radius: 20px; border: 1px solid var(--field); background: var(--surface); color: var(--text); font-size: 14px; font-weight: 500; cursor: pointer; }
+.source i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.source[data-known='false'] { border-color: #6e5228; color: var(--warn); }
+.source[data-known='false'] i { background: var(--warn); }
+.source:active, .source-opt:active { transform: scale(0.97); }
+.source-opt { min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--field); background: transparent; color: var(--soft); font-size: 14px; cursor: pointer; }
+.source-opt[aria-selected='true'] { background: var(--text); border-color: var(--text); color: var(--bg); }
 /* a labelled on/off row */
 .switch-row { width: 100%; min-height: 56px; padding: 10px 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .sw { flex: none; width: 52px; height: 30px; padding: 3px; border-radius: 15px; background: var(--field); transition: background-color 200ms ease; }

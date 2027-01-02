@@ -29,6 +29,9 @@ const HOSTS: [RegExp, string][] = [
   [/(^|\.)linkedin\.com$/, 'LinkedIn'],
 ];
 
+/** Where a lead can come from. The first five are detected from the link; the rest are picked by hand. */
+export const SOURCES = ['TikTok', 'Instagram', 'Facebook', 'LinkedIn', 'X', 'Website', 'Referral', 'Other'] as const;
+
 function parse(url: string): URL | null {
   const raw = url.trim();
   if (!raw) return null;

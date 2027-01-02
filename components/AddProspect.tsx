@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { detectPlatform, profileKey } from '@/lib/constants';
+import { SOURCES, detectPlatform, profileKey } from '@/lib/constants';
 import { DmWriter } from '@/components/DmWriter';
 import { addLead, checkDuplicate, type Duplicate } from '@/app/(app)/actions';
 import { writeInsights } from '@/app/(app)/mail-actions';
@@ -65,7 +65,12 @@ export function AddProspect({ companyId, web }: { companyId: string; web: boolea
   const fileRef = useRef<HTMLInputElement>(null);
 
   const key = profileKey(link);
-  const platform = detectPlatform(link);
+  const detected = detectPlatform(link);
+  const [picked, setPicked] = useState(''); // a source chosen by hand; it wins over what the link says
+  const [pickOpen, setPickOpen] = useState(false);
+  const platform = picked || detected;
+  const known = platform !== 'Other' || picked === 'Other';
+  useEffect(() => { if (!link.trim()) { setPicked(''); setPickOpen(false); } }, [link]); // a new prospect starts from what its own link says
   const who = fields.name.trim() || fields.handle.trim() || 'this prospect';
 
   // Duplicate check as soon as a full profile link is in the box.
@@ -128,7 +133,7 @@ export function AddProspect({ companyId, web }: { companyId: string; web: boolea
         return;
       }
     }
-    const res = await addLead({ profile_url: link, ...fields, screenshot_path: path, insights });
+    const res = await addLead({ profile_url: link, platform, ...fields, screenshot_path: path, insights });
     setBusy(false);
     if (res.ok) {
       setSaved({ id: res.id, next: res.next });
@@ -219,7 +224,27 @@ export function AddProspect({ companyId, web }: { companyId: string; web: boolea
       <div className="stack g8">
         <label className="label" htmlFor="link">Profile link</label>
         <input id="link" className="field" inputMode="url" placeholder="Paste the profile link" value={link} onChange={(e) => setLink(e.target.value)} autoComplete="off" />
-        {key && !dup && <span className="ok small">{platform === 'Other' ? 'New profile' : `${platform} profile`}. Nobody has DMed them yet.</span>}
+        {key && !dup && (
+          <div className="stack rise" style={{ gap: 10 }}>
+            <div className="row wrap" style={{ gap: '8px 12px' }}>
+              <span className="muted small">Source</span>
+              <button type="button" className="source" data-known={known} aria-expanded={pickOpen} onClick={() => setPickOpen(!pickOpen)}>
+                <i aria-hidden="true" />
+                {known ? platform : 'Choose where they are from'}
+                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+              </button>
+              <span className={`tiny ${known ? 'muted' : 'warn'}`}>{picked ? 'Set by you.' : known ? 'Detected from the link.' : 'Nudgr could not tell from this link.'}</span>
+            </div>
+            {pickOpen && (
+              <div className="row wrap g8 rise" role="listbox" aria-label="Where this lead is from">
+                {SOURCES.map((name) => (
+                  <button type="button" key={name} className="source-opt" role="option" aria-selected={known && platform === name} onClick={() => { setPicked(name); setPickOpen(false); }}>{name}</button>
+                ))}
+              </div>
+            )}
+            <span className="ok small">Nobody has DMed them yet.</span>
+          </div>
+        )}
         {link.trim() !== '' && !key && <span className="warn small">That does not look like a full profile link.</span>}
         {dup && (
           <div className="notice stack g4 rise" role="alert">

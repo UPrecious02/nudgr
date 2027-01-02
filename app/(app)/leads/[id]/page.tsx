@@ -4,7 +4,8 @@ import { getCtx } from '@/lib/session';
 import { todayISO, dueLabel, shortDate, timeLabel } from '@/lib/followup';
 import { nextStep } from '@/lib/constants';
 import { DoneToday, LogForm, SaveForm, StageBar } from '@/components/LeadForms';
-import { Fold, ResearchButton, StepMessage } from '@/components/LeadExtras';
+import { Fold, MailTracker, ProblemForm, ResearchButton, StepMessage, type MailTrack } from '@/components/LeadExtras';
+import { SOURCES } from '@/lib/constants';
 import { DmWriter } from '@/components/DmWriter';
 import { EmailComposer, OutboxList, type OutboxItem } from '@/components/Outbox';
 import { readMail } from '@/lib/mail';
@@ -24,7 +25,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   if (!can('page') && lead.added_by !== member.id) redirect('/today');
 
   const wantTemplate = lead.stage === 'Cold' ? 'Also sent you a DM' : 'Demo check-in';
-  const [{ data: events }, { data: templates }, { data: queued }, shot] = await Promise.all([
+  const [{ data: events }, { data: templates }, { data: queued }, shot, { data: lastSent }] = await Promise.all([
     supabase.from('events').select('id, kind, title, detail, created_at').eq('lead_id', id).order('created_at', { ascending: false }).limit(100),
     supabase.from('templates').select('id, name, subject, body').order('created_at', { ascending: true }),
     supabase
@@ -34,6 +35,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
       .in('status', ['pending', 'sending', 'failed'])
       .order('created_at', { ascending: true }),
     lead.screenshot_path ? supabase.storage.from('screenshots').createSignedUrl(lead.screenshot_path, 3600) : Promise.resolve({ data: null }),
+    supabase.from('outbox').select('*').eq('lead_id', id).eq('status', 'sent').order('sent_at', { ascending: false }).limit(1),
   ]);
 
   const mail = readMail(settings.mail);
@@ -54,6 +56,27 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const hasInsights = !!(insights && (insights.does || insights.problems || insights.angle));
   const hasFirstDm = !!lead.dm_text || (events ?? []).some((e) => e.kind === 'dm' && !!e.detail && String(e.detail).includes('\n'));
   const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
+  // Problems the team noted live in their own section, not on the timeline.
+  const problems = (events ?? []).filter((e) => e.kind === 'problem');
+  const timeline = (events ?? []).filter((e) => e.kind !== 'problem');
+  const site = (lead.website ?? '').trim();
+
+  // The last email that went out, and how far it got. "Delivered" and "Clicked" need a sending service
+  // that reports them (step7.sql adds the columns); until one is connected the tracker shows Sent and Replied.
+  const sentRow = (lastSent ?? [])[0] as { sent_at?: string | null; created_at: string; delivered_at?: string | null; clicked_at?: string | null; bounced_at?: string | null; bounce_reason?: string | null } | undefined;
+  let track: MailTrack | null = null;
+  if (sentRow) {
+    const at = sentRow.sent_at ?? sentRow.created_at;
+    const replied = (events ?? []).some((e) => e.kind === 'reply' && e.created_at > at);
+    const reported = !!process.env.MAIL_TRACKING || !!sentRow.delivered_at || !!sentRow.clicked_at || !!sentRow.bounced_at;
+    const steps = reported
+      ? [{ name: 'Sent', done: true }, { name: 'Delivered', done: !!sentRow.delivered_at || !!sentRow.clicked_at || replied }, { name: 'Clicked', done: !!sentRow.clicked_at }, { name: 'Replied', done: replied }]
+      : [{ name: 'Sent', done: true }, { name: 'Replied', done: replied }];
+    const state = sentRow.bounced_at ? 'Bounced' : replied ? 'Replied' : sentRow.clicked_at ? 'Link clicked' : sentRow.delivered_at ? 'Delivered' : 'Sent';
+    track = { date: shortDate(at.slice(0, 10)), steps, state, bounced: sentRow.bounced_at ? `${sentRow.bounce_reason || 'Their server refused it'}. Try another address, or reach them by DM.` : null };
+  }
+  const lastMailEvent = timeline.find((e) => e.kind === 'email')?.id;
+  const stepMail = { ok: !!lead.email && !!mail && can('mail'), to: lead.email ?? '', from: mail?.user ?? '', direct, why: !can('mail') ? 'You are not allowed to send emails.' : !mail ? 'The mailbox is not connected yet. Connect it in Settings.' : 'Add their email in Profile first.' };
   const meta = [lead.platform, lead.handle, lead.niche, lead.followers ? `${lead.followers} followers` : null].filter(Boolean).join(' · ');
 
   return (
@@ -80,6 +103,13 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         <div className="stack accs" style={{ flex: '2 1 420px', minWidth: 0 }}>
           <Fold title="Business insights" start="open" note={<ResearchButton id={lead.id} has={hasInsights} web={!!settings.web_search} />}>
             {insights?.researched_at && <span className="muted tiny">Researched on the web, {shortDate(insights.researched_at.slice(0, 10))}</span>}
+            <div className="site-row">
+              <div className="stack" style={{ gap: 2, minWidth: 0 }}>
+                <span className="muted tiny">Their website</span>
+                {site ? <a className="small" href={/^https?:/i.test(site) ? site : `https://${site}`} target="_blank" rel="noreferrer" style={{ overflowWrap: 'anywhere' }}>{site.replace(/^https?:\/\//i, '')}</a> : <span className="small muted">None on file. Add it in Profile.</span>}
+              </div>
+              {site && !!settings.web_search && <ResearchButton id={lead.id} has={hasInsights} web label="Look up their website" />}
+            </div>
             {insights?.does && <div className="stack g4"><span className="label">What they do</span><p>{insights.does}</p></div>}
             {insights?.offer && <div className="stack g4"><span className="label">What they sell</span><p>{insights.offer}</p></div>}
             {insights?.online && <div className="stack g4"><span className="label">Online today</span><p>{insights.online}</p></div>}
@@ -94,21 +124,36 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             {!hasInsights && !!settings.web_search && <span className="muted tiny">Uses your credit. Takes about a minute.</span>}
           </Fold>
 
+          <Fold title="Problems noted" start="desk" note={<span className="muted small">{problems.length} noted</span>}>
+            {problems.map((e) => (
+              <div className="problem" key={e.id}>
+                <i aria-hidden="true" />
+                <div className="stack" style={{ gap: 2, minWidth: 0 }}>
+                  <p>{e.detail}</p>
+                  <span className="muted tiny">{timeLabel(e.created_at, today, tz)}</span>
+                </div>
+              </div>
+            ))}
+            {problems.length === 0 && <p>Nothing noted yet. Add what you spot on their profile or site.</p>}
+            <ProblemForm id={lead.id} />
+          </Fold>
+
           {open && can('add') && (
             <Fold title="Message for this step" start="desk" note={<span className="muted small">{lead.stage}</span>}>
-              <StepMessage leadId={lead.id} stage={lead.stage} hasFirst={hasFirstDm} />
+              <StepMessage leadId={lead.id} stage={lead.stage} hasFirst={hasFirstDm} mail={stepMail} />
             </Fold>
           )}
 
           <Fold title="Timeline" start="desk">
             <LogForm id={lead.id} />
             <div>
-              {(events ?? []).map((e) => (
+              {timeline.map((e) => (
                 <div className="line-row" key={e.id}>
                   <span className="muted small">{timeLabel(e.created_at, today, tz)}</span>
                   <div className="stack" style={{ gap: 2 }}>
                     <span style={{ fontWeight: 500 }}>{e.title}</span>
                     {e.detail && <span className="muted small" style={{ whiteSpace: 'pre-wrap' }}>{e.detail}</span>}
+                    {track && e.id === lastMailEvent && <span className={`tiny ${track.bounced ? 'warn' : 'muted'}`}>{track.bounced ? 'Bounced: their server refused it' : `${track.state}${track.state === 'Sent' ? ', no reply yet' : ''}`}</span>}
                   </div>
                 </div>
               ))}
@@ -125,6 +170,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               </span>
               <span className="muted small">{lead.dm_pending ? 'The follow-up clock starts when you send it.' : nextStep(lead)}</span>
             </div>
+            {track && <MailTracker track={track} />}
             {lead.stage === 'Cold' && can('add') && (lead.dm_pending || !lead.dm_text) && (
               <DmWriter
                 leadId={lead.id}
@@ -176,6 +222,11 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             )}
             {lead.bio && <p className="muted small">Bio on {shortDate(lead.created_at)}: {lead.bio}</p>}
             <SaveForm id={lead.id}>
+              <label className="stack g4"><span className="label">Source</span>
+                <select className="field" name="platform" defaultValue={lead.platform}>
+                  {SOURCES.map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
               <label className="stack g4"><span className="label">Email</span><input className="field" type="email" name="email" defaultValue={lead.email ?? ''} /></label>
               <label className="stack g4"><span className="label">Phone or WhatsApp</span><input className="field" name="phone" inputMode="tel" defaultValue={lead.phone ?? ''} /></label>
               <label className="stack g4"><span className="label">Website</span><input className="field" name="website" inputMode="url" defaultValue={lead.website ?? ''} /></label>

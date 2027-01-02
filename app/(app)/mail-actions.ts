@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import Anthropic from '@anthropic-ai/sdk';
-import { researchBusiness } from '@/lib/research';
+import { isLinkPage, researchBusiness } from '@/lib/research';
 import { getCtx } from '@/lib/session';
 import { addDays, followUpDate, shortDate, todayISO } from '@/lib/followup';
 import { MailError, hasMailKey, isEmail, isMailHost, isMailPort, readMail, seal, sendMail, verifyMailbox } from '@/lib/mail';
@@ -251,6 +251,11 @@ export async function writeInsights(leadId: string, opts: { research?: boolean }
         const res = await researchBusiness({ name: lead.name ?? '', handle: lead.handle ?? '', niche: lead.niche ?? '', bio: lead.bio ?? '', website: lead.website ?? '', platform: lead.platform ?? '' });
         found = res.notes;
         if (res.searches > 0) await supabase.rpc('add_research', { n: res.searches });
+        // A real website found behind a link page (or where none was saved) replaces it on the lead.
+        if (res.website && (!lead.website || isLinkPage(lead.website))) {
+          await supabase.from('leads').update({ website: res.website }).eq('id', leadId);
+          lead.website = res.website;
+        }
         if (!found) note = 'Nothing useful was found on the web, so this was written from the profile only.';
       } catch (err) {
         console.error('research failed', err instanceof Error ? err.message : err);

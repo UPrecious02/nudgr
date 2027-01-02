@@ -6,7 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getCtx } from '@/lib/session';
 import { followUpDate, todayISO, shortDate, safeTz } from '@/lib/followup';
-import { STAGES, detectPlatform, profileKey, PERMS } from '@/lib/constants';
+import { STAGES, SOURCES, detectPlatform, profileKey, PERMS } from '@/lib/constants';
 import { headers, cookies } from 'next/headers';
 import { readMail, sendMail, hasSystemMail, sendSystemMail } from '@/lib/mail';
 import { withSignature } from '@/lib/template';
@@ -28,6 +28,7 @@ export async function checkDuplicate(url: string): Promise<Duplicate | null> {
 
 export type NewLead = {
   profile_url: string;
+  platform?: string;
   name?: string;
   handle?: string;
   bio?: string;
@@ -59,7 +60,8 @@ export async function addLead(input: NewLead): Promise<Result<{ id: string; next
   const next = followUpDate(todayISO(tz), settings.followup_days, settings.holidays, settings.skip_holidays);
   const row: Record<string, unknown> = {
     company_id: member.company_id,
-    platform: detectPlatform(input.profile_url),
+    // The source the person picked wins; otherwise it is read from the link.
+    platform: (SOURCES as readonly string[]).includes(input.platform ?? '') ? input.platform : detectPlatform(input.profile_url),
     profile_url: input.profile_url.trim(),
     profile_key: key,
     name: clean(input.name, 120) ?? clean(input.handle, 120) ?? 'Unnamed prospect',
@@ -130,6 +132,7 @@ export async function saveLead(leadId: string, form: FormData): Promise<Result> 
     const n = Number(form.get('demo_hours'));
     patch.demo_hours = Number.isFinite(n) && n >= 0 && form.get('demo_hours') !== '' ? n : null;
   }
+  if (form.has('platform') && (SOURCES as readonly string[]).includes(String(form.get('platform')))) patch.platform = String(form.get('platform'));
   if (patch.name === null) delete patch.name;
   if (Object.keys(patch).length === 0) return { ok: true };
   const { error } = await supabase.from('leads').update(patch).eq('id', leadId);
@@ -158,6 +161,17 @@ export async function logNote(leadId: string, form: FormData): Promise<Result<{ 
   }
   revalidatePath('/', 'layout');
   return { ok: true, next };
+}
+
+/** Notes a problem with a lead's business. Nudgr reads these when it writes an email or a DM. */
+export async function addProblem(leadId: string, form: FormData): Promise<Result> {
+  const { supabase, member } = await getCtx();
+  const text = clean(form.get('text'), 400);
+  if (!text) return fail('Write the problem first.');
+  const { error } = await supabase.from('events').insert({ company_id: member.company_id, lead_id: leadId, member_id: member.id, kind: 'problem', title: 'Problem noted', detail: text });
+  if (error) return fail(error.message);
+  revalidatePath(`/leads/${leadId}`);
+  return { ok: true };
 }
 
 export async function inviteMember(form: FormData): Promise<Result<{ emailed: boolean }>> {
