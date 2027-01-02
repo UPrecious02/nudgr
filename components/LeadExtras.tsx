@@ -121,7 +121,7 @@ export function MailTracker({ track }: { track: MailTrack }) {
 }
 
 /** The DM for the stage a lead is in. Nudgr writes it; the person copies and sends it themselves. */
-export function StepMessage({ leadId, stage, hasFirst, mail }: { leadId: string; stage: string; hasFirst: boolean; mail: { ok: boolean; to: string; from: string; direct: boolean; why: string } }) {
+export function StepMessage({ leadId, stage, hasFirst, hasDemo, mail }: { leadId: string; stage: string; hasFirst: boolean; hasDemo?: boolean; mail: { ok: boolean; to: string; from: string; direct: boolean; why: string } }) {
   const router = useRouter();
   const [email, setEmail] = useState(false); // false: a DM to copy. true: an email sent from here.
   const [subject, setSubject] = useState('');
@@ -191,7 +191,7 @@ export function StepMessage({ leadId, stage, hasFirst, mail }: { leadId: string;
         <p>Nudgr writes the {email ? 'email' : 'DM'} for where they are now, from the business insights, the problems you noted{hasFirst ? ' and the DM you sent first' : ''}.</p>
         {!hasFirst && <span className="muted tiny">Your first DM is not on file, so it will be more general. Log it on the timeline to improve it.</span>}
         {email && !mail.ok && <span className="warn small">{mail.why}</span>}
-        <div><button className="btn" disabled={email && !mail.ok} onClick={() => write(true)}>{email ? 'Write the email' : LABEL[stage] ?? 'Write the next message'}</button></div>
+        <div><button className="btn" disabled={email && !mail.ok} onClick={() => write(true)}>{email ? (hasDemo ? 'Write the demo email' : 'Write the email') : hasDemo && ['Cold', 'Replied', 'Demo requested'].includes(stage) ? 'Write the demo message' : LABEL[stage] ?? 'Write the next message'}</button></div>
         {error && <span className="warn small" role="alert">{error}</span>}
       </>
     );

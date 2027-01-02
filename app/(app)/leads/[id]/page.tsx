@@ -140,7 +140,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
 
           {open && can('add') && (
             <Fold title="Message for this step" start="desk" note={<span className="muted small">{lead.stage}</span>}>
-              <StepMessage leadId={lead.id} stage={lead.stage} hasFirst={hasFirstDm} mail={stepMail} />
+              <StepMessage leadId={lead.id} stage={lead.stage} hasFirst={hasFirstDm} hasDemo={!!lead.demo_url} mail={stepMail} />
             </Fold>
           )}
 
